@@ -3,9 +3,8 @@ import { join } from 'node:path'
 
 import type { Avoid } from 'libavoid-js'
 
-import { layoutWithElkLayered, layoutWithElkStress } from '#src/baselines/elk'
-import { getHandPositions } from '#src/baselines/hand'
-import { layoutWithHola } from '#src/baselines/hola'
+import { getHandPositions, layoutWithHola } from '#src/baselines/index'
+import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import type { Positions } from '#src/geometry/index'
 import { toLayoutFile } from '#src/layout/index'
 import {
@@ -15,7 +14,7 @@ import {
   scoreMetrics,
 } from '#src/metrics/index'
 import { optimizeLayout } from '#src/optimizer/index'
-import { createRandom, hashString } from '#src/optimizer/random'
+import { createRandom, hashString } from '#src/random/index'
 import {
   renderComparisonPage,
   renderMarkdownTable,

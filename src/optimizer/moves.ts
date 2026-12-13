@@ -1,7 +1,8 @@
 import { clamp } from 'es-toolkit/math'
 import { match } from 'ts-pattern'
 
-import type { Random } from './random'
+import type { Random } from '#src/random/index'
+
 import { type Block, cloneState, type ColumnsState } from './state'
 
 export const moveLimits = {

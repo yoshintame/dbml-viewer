@@ -1,6 +1,6 @@
 import type { Avoid } from 'libavoid-js'
 
-import { layoutWithElkLayered, layoutWithElkStress } from '#src/baselines/elk'
+import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import { type Positions, tableGeometry } from '#src/geometry/index'
 import {
   cheapScoreWeights,
@@ -9,6 +9,7 @@ import {
   type ScoreBreakdown,
   scoreMetrics,
 } from '#src/metrics/index'
+import { createRandom } from '#src/random/index'
 import {
   type RoutedEdge,
   routeManhattan,
@@ -18,7 +19,6 @@ import type { Schema, Table } from '#src/schema/index'
 
 import { getDisplacement } from './displacement'
 import { applyRandomMove } from './moves'
-import { createRandom } from './random'
 import { getGroupGridState, getStateFromPositions } from './start'
 import {
   cloneState,
