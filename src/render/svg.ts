@@ -81,7 +81,7 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
   })
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.map(formatNumber).join(' ')}" width="${formatNumber(viewBox[2] ?? 0)}" height="${formatNumber(viewBox[3] ?? 0)}" font-family="${style.fontFamily}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.map(formatNumber).join(' ')}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="background: #fafbfc" font-family="${style.fontFamily}">`,
     renderMarkers(),
     `<rect x="${formatNumber(viewBox[0] ?? 0)}" y="${formatNumber(viewBox[1] ?? 0)}" width="100%" height="100%" fill="#fafbfc"/>`,
     ...groupsSvg,

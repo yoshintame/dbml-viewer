@@ -3,6 +3,7 @@ import { escape } from 'es-toolkit/string'
 export interface ComparisonPanel {
   label: string
   svgFile: string
+  viewFile: string
 }
 
 interface RenderComparisonPageInput {
@@ -16,8 +17,8 @@ export function renderComparisonPage({
 }: RenderComparisonPageInput) {
   const panelsHtml = panels
     .map(
-      ({ label, svgFile }) => `<section class="panel">
-  <h2>${escape(label)} <a href="${escape(svgFile)}" target="_blank">open full size</a></h2>
+      ({ label, svgFile, viewFile }) => `<section class="panel">
+  <h2>${escape(label)} <a href="${escape(viewFile)}" target="_blank">full view</a></h2>
   <div class="frame"><img src="${escape(svgFile)}" alt="Variant ${escape(label)}"></div>
 </section>`,
     )
@@ -35,8 +36,8 @@ main { display: grid; grid-template-columns: repeat(auto-fit, minmax(640px, 1fr)
 .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 12px; }
 .panel h2 { margin: 0 0 8px; font-size: 20px; display: flex; gap: 12px; align-items: baseline; }
 .panel h2 a { font-size: 12px; font-weight: 400; color: #316896; }
-.frame { height: 70vh; overflow: auto; border: 1px solid #e2e6ea; border-radius: 4px; }
-.frame img { width: 100%; height: auto; display: block; }
+.frame { height: 70vh; border: 1px solid #e2e6ea; border-radius: 4px; background: #fafbfc; }
+.frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
 </style>
 </head>
 <body>
@@ -44,6 +45,68 @@ main { display: grid; grid-template-columns: repeat(auto-fit, minmax(640px, 1fr)
 <main>
 ${panelsHtml}
 </main>
+</body>
+</html>
+`
+}
+
+interface RenderVariantPageInput {
+  schemaName: string
+  label: string
+  svg: string
+}
+
+export function renderVariantPage({
+  schemaName,
+  label,
+  svg,
+}: RenderVariantPageInput) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${escape(schemaName)}: ${escape(label)}</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fafbfc; font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; }
+#stage { position: fixed; inset: 0; cursor: grab; touch-action: none; }
+#stage:active { cursor: grabbing; }
+#stage svg { display: block; user-select: none; }
+.hint { position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,.9); box-shadow: 0 1px 3px rgba(0,0,0,.15); font-size: 12px; color: #33475b; }
+</style>
+</head>
+<body>
+<div id="stage">
+${svg}
+</div>
+<div class="hint"><strong>${escape(label)}</strong> · scroll to zoom, drag to pan, double-click to fit · <a href="index.html">back</a></div>
+<script>
+const svg = document.querySelector('#stage svg')
+const initial = svg.getAttribute('viewBox').split(' ').map(Number)
+let box = [...initial]
+let grabbed
+const apply = () => svg.setAttribute('viewBox', box.join(' '))
+const toDiagram = (event) =>
+  new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse())
+svg.addEventListener('wheel', (event) => {
+  event.preventDefault()
+  const factor = Math.exp(event.deltaY * 0.0015)
+  const anchor = toDiagram(event)
+  box = [anchor.x - (anchor.x - box[0]) * factor, anchor.y - (anchor.y - box[1]) * factor, box[2] * factor, box[3] * factor]
+  apply()
+}, { passive: false })
+svg.addEventListener('pointerdown', (event) => {
+  grabbed = toDiagram(event)
+  svg.setPointerCapture(event.pointerId)
+})
+svg.addEventListener('pointermove', (event) => {
+  if (grabbed === undefined) return
+  const current = toDiagram(event)
+  box = [box[0] - (current.x - grabbed.x), box[1] - (current.y - grabbed.y), box[2], box[3]]
+  apply()
+})
+svg.addEventListener('pointerup', () => { grabbed = undefined })
+svg.addEventListener('dblclick', () => { box = [...initial]; apply() })
+</script>
 </body>
 </html>
 `

@@ -10,6 +10,7 @@ import {
   renderMarkdownTable,
   renderMetricsPage,
   renderSvg,
+  renderVariantPage,
 } from '#src/render/index'
 
 import type { SchemaResult } from './model'
@@ -77,9 +78,15 @@ export async function writeSchemaOutputs({
   const schemaDir = join(outDir, fixture.name)
 
   for (const { label, result } of labelled) {
+    const svg = renderSvg({
+      schema,
+      positions: result.positions,
+      edges: result.edges,
+    })
+    await Bun.write(join(schemaDir, `${label}.svg`), svg)
     await Bun.write(
-      join(schemaDir, `${label}.svg`),
-      renderSvg({ schema, positions: result.positions, edges: result.edges }),
+      join(schemaDir, `${label}.html`),
+      renderVariantPage({ schemaName: fixture.name, label, svg }),
     )
     await Bun.write(
       join(schemaDir, `${label}.json`),
@@ -91,7 +98,11 @@ export async function writeSchemaOutputs({
     join(schemaDir, 'index.html'),
     renderComparisonPage({
       schemaName: fixture.name,
-      panels: labelled.map(({ label }) => ({ label, svgFile: `${label}.svg` })),
+      panels: labelled.map(({ label }) => ({
+        label,
+        svgFile: `${label}.svg`,
+        viewFile: `${label}.html`,
+      })),
     }),
   )
 }
