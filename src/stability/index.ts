@@ -1,6 +1,2 @@
 export { applySchemaEdit, SchemaEdit } from './edits'
-export {
-  runStabilityScenarios,
-  type StabilityReport,
-  type StabilityResult,
-} from './scenarios'
+export { runStabilityScenarios, type StabilityReport } from './scenarios'

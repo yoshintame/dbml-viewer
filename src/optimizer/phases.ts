@@ -18,14 +18,14 @@ import {
   realizeState,
 } from './state'
 
-export interface EvaluationContext {
+interface EvaluationContext {
   schema: Schema
   tablesById: Map<string, Table>
   route: RouteLayout
   penalty: (positions: Positions) => number
 }
 
-export interface Candidate {
+interface Candidate {
   state: ColumnsState
   key: string
   cheapScore: number

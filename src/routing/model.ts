@@ -6,7 +6,7 @@ export interface RoutedEdge {
   points: Point[]
 }
 
-export interface RouteLayoutInput {
+interface RouteLayoutInput {
   schema: Schema
   positions: Positions
 }

@@ -5,13 +5,12 @@ export {
   Side,
   tableGeometry,
 } from './model'
-export { getBounds, getDiagramBounds, getRectIntersectionArea } from './bounds'
+export { getDiagramBounds, getRectIntersectionArea } from './bounds'
 export {
   getBlockInsets,
   getGroupBoxes,
   type GroupBox,
   groupInsets,
-  type Insets,
 } from './groups'
 export {
   getFieldRowOffset,

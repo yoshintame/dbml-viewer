@@ -1,1 +1,1 @@
-export { type RunBenchInput, runBench } from './run'
+export { runBench } from './run'

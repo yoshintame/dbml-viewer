@@ -35,7 +35,7 @@ interface RouteWithLibavoidInput {
   positions: Positions
 }
 
-export function routeWithLibavoid({
+function routeWithLibavoid({
   avoid,
   schema,
   positions,

@@ -1,6 +1,5 @@
 export {
   type ComparisonPanel,
-  type IndexEntry,
   type PageTable,
   renderComparisonPage,
   renderIndexPage,

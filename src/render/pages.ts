@@ -184,7 +184,7 @@ export function renderMarkdownTable({
   ].join('\n')
 }
 
-export interface IndexEntry {
+interface IndexEntry {
   name: string
   tables: number
   refs: number
