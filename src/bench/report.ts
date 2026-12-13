@@ -167,7 +167,7 @@ function getMetricsNotes({ schemaResults, holaPath }: GetMetricsNotesInput) {
   const totalRoutes = routingCalls.reduce((sum, call) => sum + call.refs, 0)
   return [
     'Rows are labelled like the comparison pages. Which label is which variant is only in keys.md and keys/<schema>.json.',
-    'Hard metrics (target 0): overlaps, through (edge segment inside a table), shared (pairs of edges with collinear overlap not at a common endpoint), off-row (edge ends not on their field row).',
+    'Hard metrics (target 0): overlaps, through (edge segment inside a table), shared (pairs of edges with collinear overlap and no common port; edges from one port may share a trunk), off-row (edge ends not on their field row).',
     'Score: weighted sum, lower is better (weights in src/metrics/score.ts).',
     'Stability: prev = optimizer re-layout of the edited schema from the base layout; fresh = re-layout of the edited schema from scratch with the same seed; seed+1 = the unedited schema laid out with the next seed, i.e. the displacement caused by the seed alone.',
     `libavoid: ${routingCalls.length} routing calls, mean ${(totalRoutingMs / Math.max(1, routingCalls.length)).toFixed(1)} ms per call, ${(totalRoutingMs / Math.max(1, totalRoutes)).toFixed(3)} ms per route.`,

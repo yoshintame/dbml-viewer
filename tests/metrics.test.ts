@@ -182,6 +182,73 @@ describe('hard metrics', () => {
     )
   })
 
+  test('edges with a common port may overlap anywhere along a shared trunk, edges on other fields of the same table may not', () => {
+    const hub = makeTable('hub')
+    const schema = makeSchema({
+      tables: [
+        {
+          ...hub,
+          fields: [
+            ...hub.fields,
+            { name: 'other', type: 'int', isPrimaryKey: false },
+          ],
+        },
+        makeTable('b'),
+        makeTable('c'),
+      ],
+      refs: [
+        makeRef({ id: 'r1', from: 'b', to: 'hub' }),
+        makeRef({ id: 'r2', from: 'c', to: 'hub' }),
+        {
+          id: 'r3',
+          source: { ...makeRef({ id: 'r3', from: 'c', to: 'hub' }).source },
+          target: {
+            ...makeRef({ id: 'r3', from: 'c', to: 'hub' }).target,
+            fieldIndex: 2,
+          },
+        },
+      ],
+    })
+    const positions = positionsOf({
+      hub: { x: 0, y: 0 },
+      b: { x: 800, y: 0 },
+      c: { x: 800, y: 400 },
+    })
+    const trunk = [
+      { x: 200, y: 48 },
+      { x: 300, y: 48 },
+      { x: 300, y: 300 },
+      { x: 500, y: 300 },
+    ]
+    const r1 = {
+      refId: 'r1',
+      points: [...trunk, { x: 500, y: 80 }, { x: 800, y: 80 }].toReversed(),
+    }
+    const r2 = {
+      refId: 'r2',
+      points: [...trunk, { x: 500, y: 480 }, { x: 800, y: 480 }].toReversed(),
+    }
+    const r3 = {
+      refId: 'r3',
+      points: [
+        { x: 200, y: 112 },
+        { x: 300, y: 112 },
+        { x: 300, y: 300 },
+        { x: 600, y: 300 },
+        { x: 600, y: 480 },
+        { x: 800, y: 480 },
+      ],
+    }
+
+    expect(computeMetrics({ schema, positions, edges: [r1, r2] }).hard).toEqual(
+      noHardViolations,
+    )
+    expect(
+      computeMetrics({ schema, positions, edges: [r1, r3] }).hard
+        .sharedSegments,
+    ).toBe(1)
+  })
+
   test('an endpoint on another row or away from the table side counts, one per edge end', () => {
     const schema = makeSchema({
       tables: [makeTable('a'), makeTable('b')],
@@ -288,6 +355,60 @@ describe('soft metrics', () => {
       computeMetrics({ schema, positions, edges: [horizontal, touching] }).soft
         .crossings,
     ).toBe(0)
+  })
+
+  test('an edge crossing a bundled trunk counts one crossing, not one per bundled edge', () => {
+    const schema = makeSchema({
+      tables: [
+        makeTable('hub'),
+        makeTable('b'),
+        makeTable('c'),
+        makeTable('d'),
+      ],
+      refs: [
+        makeRef({ id: 'r1', from: 'b', to: 'hub' }),
+        makeRef({ id: 'r2', from: 'c', to: 'hub' }),
+        makeRef({ id: 'r3', from: 'd', to: 'b' }),
+      ],
+    })
+    const positions = positionsOf({
+      hub: { x: 0, y: 0 },
+      b: { x: 800, y: 0 },
+      c: { x: 800, y: 400 },
+      d: { x: 400, y: 600 },
+    })
+    const edges = [
+      {
+        refId: 'r1',
+        points: [
+          { x: 200, y: 48 },
+          { x: 600, y: 48 },
+          { x: 600, y: 80 },
+          { x: 800, y: 80 },
+        ],
+      },
+      {
+        refId: 'r2',
+        points: [
+          { x: 200, y: 48 },
+          { x: 600, y: 48 },
+          { x: 600, y: 480 },
+          { x: 800, y: 480 },
+        ],
+      },
+      {
+        refId: 'r3',
+        points: [
+          { x: 500, y: 680 },
+          { x: 500, y: 20 },
+          { x: 700, y: 20 },
+          { x: 700, y: 48 },
+          { x: 800, y: 48 },
+        ],
+      },
+    ]
+
+    expect(computeMetrics({ schema, positions, edges }).soft.crossings).toBe(1)
   })
 
   test('bends count interior polyline points and length sums segment lengths', () => {

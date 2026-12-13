@@ -45,24 +45,6 @@ export function doesSegmentEnterRect(segment: Segment, rect: Rect) {
   return inside ? high - low > 1e-9 : false
 }
 
-export function isPointOnSegment(point: Point, { a, b }: Segment) {
-  const withinX =
-    point.x >= Math.min(a.x, b.x) - geometryTolerance
-      ? point.x <= Math.max(a.x, b.x) + geometryTolerance
-      : false
-  const withinY =
-    point.y >= Math.min(a.y, b.y) - geometryTolerance
-      ? point.y <= Math.max(a.y, b.y) + geometryTolerance
-      : false
-  const cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x)
-  const length = Math.max(getSegmentLength({ a, b }), 1)
-  return withinX
-    ? withinY
-      ? Math.abs(cross) / length < geometryTolerance
-      : false
-    : false
-}
-
 export function isSamePoint(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y) < geometryTolerance
 }

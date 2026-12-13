@@ -15,7 +15,7 @@ export type RouteLayout = (input: RouteLayoutInput) => RoutedEdge[]
 
 export const routingConfig = {
   nudgeShapeSegments: false,
-  nudgeCommonEndPoint: true,
+  nudgeCommonEndPoint: false,
   nudgeTouchingColinear: true,
   unifyingNudging: true,
   shapeBufferDistance: 12,

@@ -28,7 +28,6 @@ export {
   isAxisAligned,
   isCollinear,
   isHorizontal,
-  isPointOnSegment,
   isSamePoint,
   isVertical,
   type Segment,

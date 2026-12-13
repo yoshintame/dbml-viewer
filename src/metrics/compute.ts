@@ -9,8 +9,6 @@ import {
   getSegments,
   getTableRects,
   isHorizontal,
-  isPointOnSegment,
-  isSamePoint,
   isVertical,
   type Point,
   type Positions,
@@ -73,7 +71,7 @@ export function computeMetrics({
         segmentsByEdge,
         rects: [...rectsByTable.values()],
       }),
-      sharedSegments: countSharedSegments({ edges, segmentsByEdge }),
+      sharedSegments: countSharedSegments({ schema, edges, segmentsByEdge }),
       endpointsOffRow: countEndpointsOffRow({ schema, edges, rectsByTable }),
     },
     soft: {
@@ -185,21 +183,21 @@ function getAxisSegments(segmentsByEdge: Segment[][]) {
 }
 
 interface CountSharedSegmentsInput {
+  schema: Schema
   edges: RoutedEdge[]
   segmentsByEdge: Segment[][]
 }
 
 function countSharedSegments({
+  schema,
   edges,
   segmentsByEdge,
 }: CountSharedSegmentsInput) {
   const { horizontal, vertical } = getAxisSegments(segmentsByEdge)
+  const portsByEdge = getPortsByEdge({ schema, edges })
   const sharingPairs = new Set<number>()
 
-  for (const [segments, isHorizontal] of [
-    [horizontal, true],
-    [vertical, false],
-  ] as const) {
+  for (const segments of [horizontal, vertical]) {
     const sorted = segments.toSorted((a, b) => a.fixed - b.fixed)
     sorted.forEach((segment, index) => {
       for (
@@ -214,26 +212,10 @@ function countSharedSegments({
         const start = Math.max(segment.start, other.start)
         const end = Math.min(segment.end, other.end)
         if (end - start <= geometryTolerance) continue
-        const overlap = isHorizontal
-          ? {
-              a: { x: start, y: segment.fixed },
-              b: { x: end, y: segment.fixed },
-            }
-          : {
-              a: { x: segment.fixed, y: start },
-              b: { x: segment.fixed, y: end },
-            }
-        const midpoint = {
-          x: (overlap.a.x + overlap.b.x) / 2,
-          y: (overlap.a.y + overlap.b.y) / 2,
-        }
-        const bundle = getCommonTail(
-          edges[segment.edgeIndex]?.points ?? [],
-          edges[other.edgeIndex]?.points ?? [],
-        )
         if (
-          bundle.some((bundleSegment) =>
-            isPointOnSegment(midpoint, bundleSegment),
+          haveCommonPort(
+            portsByEdge[segment.edgeIndex],
+            portsByEdge[other.edgeIndex],
           )
         )
           continue
@@ -247,44 +229,28 @@ function countSharedSegments({
   return sharingPairs.size
 }
 
-function getCommonTail(first: Point[], second: Point[]): Segment[] {
-  const orientations: [Point[], Point[]][] = [
-    [first, second],
-    [first, second.toReversed()],
-    [first.toReversed(), second],
-    [first.toReversed(), second.toReversed()],
-  ]
-  return orientations.flatMap(([a, b]) => {
-    const start = a[0]
-    const otherStart = b[0]
-    if (start === undefined || otherStart === undefined) return []
-    if (!isSamePoint(start, otherStart)) return []
-    return walkCommonTail(a, b)
+interface GetPortsByEdgeInput {
+  schema: Schema
+  edges: RoutedEdge[]
+}
+
+function getPortsByEdge({ schema, edges }: GetPortsByEdgeInput) {
+  const refsById = new Map(schema.refs.map((ref) => [ref.id, ref]))
+  return edges.map((edge) => {
+    const ref = refsById.get(edge.refId)
+    return ref === undefined
+      ? []
+      : [ref.source, ref.target].map(
+          ({ tableId, fieldIndex }) => `${tableId}#${fieldIndex}`,
+        )
   })
 }
 
-function walkCommonTail(a: Point[], b: Point[]): Segment[] {
-  const tail: Segment[] = []
-  for (let index = 1; index < Math.min(a.length, b.length); index += 1) {
-    const from = a[index - 1]
-    const nextA = a[index]
-    const nextB = b[index]
-    if (from === undefined || nextA === undefined || nextB === undefined) break
-    if (isSamePoint(nextA, nextB)) {
-      tail.push({ a: from, b: nextA })
-      continue
-    }
-    const nearer =
-      getSegmentLength({ a: from, b: nextA }) <=
-      getSegmentLength({ a: from, b: nextB })
-        ? nextA
-        : nextB
-    const farther = nearer === nextA ? nextB : nextA
-    if (isPointOnSegment(nearer, { a: from, b: farther }))
-      tail.push({ a: from, b: nearer })
-    break
-  }
-  return tail
+function haveCommonPort(
+  first: string[] | undefined,
+  second: string[] | undefined,
+) {
+  return (first ?? []).some((port) => (second ?? []).includes(port))
 }
 
 interface CountEndpointsOffRowInput {
@@ -335,7 +301,7 @@ function isOnFieldRow({ point, refEnd, rectsByTable }: IsOnFieldRowInput) {
 
 function countCrossings(segmentsByEdge: Segment[][]) {
   const { horizontal, vertical } = getAxisSegments(segmentsByEdge)
-  let count = 0
+  const crossingPoints = new Set<string>()
   for (const h of horizontal)
     for (const v of vertical) {
       if (h.edgeIndex === v.edgeIndex) continue
@@ -349,7 +315,7 @@ function countCrossings(segmentsByEdge: Segment[][]) {
           ? h.fixed < v.end - geometryTolerance
           : false
       )
-        count += 1
+        crossingPoints.add(`${Math.round(v.fixed)},${Math.round(h.fixed)}`)
     }
-  return count
+  return crossingPoints.size
 }
