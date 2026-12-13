@@ -35,16 +35,18 @@ export function inferClusters(schema: Schema): Cluster[] {
 
   return sets
     .filter(({ tableIds }) => tableIds.length >= clusterConfig.minTablesToSplit)
-    .flatMap(({ groupId, tableIds }) =>
-      splitIntoCommunities({ schema, tableIds })
-        .filter((members) => members.length > 1)
-        .map((members, index) => ({
-          id: `auto:${groupId ?? 'ungrouped'}:${index + 1}`,
-          name: getClusterName({ schema, tableIds: members }),
-          groupId,
-          tableIds: members,
-        })),
-    )
+    .flatMap(({ groupId, tableIds }) => {
+      const communities = splitIntoCommunities({ schema, tableIds }).filter(
+        (members) => members.length > 1,
+      )
+      if (communities.length < 2) return []
+      return communities.map((members, index) => ({
+        id: `auto:${groupId ?? 'ungrouped'}:${index + 1}`,
+        name: getClusterName({ schema, tableIds: members }),
+        groupId,
+        tableIds: members,
+      }))
+    })
 }
 
 interface SplitIntoCommunitiesInput {

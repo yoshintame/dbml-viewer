@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test'
 import { clusterConfig, inferClusters } from '#src/analysis/index'
 import { parseDbml, type Schema } from '#src/schema/index'
 
+import { makeRef, makeSchema, makeTable } from './support'
+
 async function loadFixture(name: string): Promise<Schema> {
   return parseDbml({
     name,
@@ -68,5 +70,34 @@ describe('auto-clusters', () => {
       ).toBe(true)
     }
     expect(inferClusters(await loadFixture('sakila'))).toEqual([])
+  })
+
+  test('a star of 9 tables, where the hub, its leaves and the overflow leaf would make one cluster of the whole set, gets no cluster', () => {
+    const leafIds = Array.from({ length: 8 }, (_, index) => `leaf${index + 1}`)
+    const schema = makeSchema({
+      tables: [makeTable('hub'), ...leafIds.map((id) => makeTable(id))],
+      refs: leafIds.map((id) =>
+        makeRef({ id: `r_${id}`, from: id, to: 'hub' }),
+      ),
+    })
+
+    expect(inferClusters(schema)).toEqual([])
+  })
+
+  test('a set that splits into one cluster plus loose tables gets no cluster', () => {
+    const leafIds = Array.from({ length: 6 }, (_, index) => `leaf${index + 1}`)
+    const schema = makeSchema({
+      tables: [
+        makeTable('hub'),
+        ...leafIds.map((id) => makeTable(id)),
+        makeTable('loose1'),
+        makeTable('loose2'),
+      ],
+      refs: leafIds.map((id) =>
+        makeRef({ id: `r_${id}`, from: id, to: 'hub' }),
+      ),
+    })
+
+    expect(inferClusters(schema)).toEqual([])
   })
 })
