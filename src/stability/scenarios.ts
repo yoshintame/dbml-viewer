@@ -27,6 +27,7 @@ interface RunStabilityScenariosInput {
   avoid: Avoid
   seed: number
   iterationScale?: number
+  refinePasses?: number | undefined
 }
 
 export async function runStabilityScenarios({
@@ -34,13 +35,21 @@ export async function runStabilityScenarios({
   avoid,
   seed,
   iterationScale = 1,
+  refinePasses,
 }: RunStabilityScenariosInput): Promise<StabilityReport> {
-  const base = await optimizeLayout({ schema, avoid, seed, iterationScale })
+  const base = await optimizeLayout({
+    schema,
+    avoid,
+    seed,
+    iterationScale,
+    refinePasses,
+  })
   const reseeded = await optimizeLayout({
     schema,
     avoid,
     seed: seed + 1,
     iterationScale,
+    refinePasses,
   })
   const scenarios: StabilityResult[] = []
 
@@ -52,12 +61,14 @@ export async function runStabilityScenarios({
       seed,
       previous: base.positions,
       iterationScale,
+      refinePasses,
     })
     const fresh = await optimizeLayout({
       schema: edited,
       avoid,
       seed,
       iterationScale,
+      refinePasses,
     })
     scenarios.push({
       edit,

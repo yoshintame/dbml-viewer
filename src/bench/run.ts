@@ -159,7 +159,13 @@ async function runFixture({
   }
 
   const stability = stabilityFixtures.includes(fixture.name)
-    ? await runStabilityScenarios({ schema, avoid, seed, iterationScale })
+    ? await runStabilityScenarios({
+        schema,
+        avoid,
+        seed,
+        iterationScale,
+        refinePasses,
+      })
     : undefined
 
   return {
