@@ -5,11 +5,13 @@ import type { Schema } from '#src/schema/index'
 interface LayoutWithHolaInput {
   schema: Schema
   binaryPath: string
+  args?: string[]
 }
 
 export async function layoutWithHola({
   schema,
   binaryPath,
+  args = [],
 }: LayoutWithHolaInput): Promise<Positions> {
   const indexByTable = new Map(
     schema.tables.map((table, index) => [table.id, index]),
@@ -31,7 +33,7 @@ export async function layoutWithHola({
     ...[...edgeKeys].map((key) => `E ${key}`),
   ].join('\n')
 
-  const process = Bun.spawn([binaryPath], {
+  const process = Bun.spawn([binaryPath, ...args], {
     stdin: new TextEncoder().encode(`${input}\n`),
     stdout: 'pipe',
     stderr: 'pipe',

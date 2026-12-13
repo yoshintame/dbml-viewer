@@ -2,7 +2,11 @@ import { mkdir, rm } from 'node:fs/promises'
 
 import type { Avoid } from 'libavoid-js'
 
-import { getHandPositions, layoutWithHola } from '#src/baselines/index'
+import {
+  compactLayout,
+  getHandPositions,
+  layoutWithHola,
+} from '#src/baselines/index'
 import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import type { Positions } from '#src/geometry/index'
 import { evaluateLayout } from '#src/metrics/index'
@@ -116,8 +120,14 @@ async function runFixture({
   await addBaseline(Variant.ElkLayered, () => layoutWithElkLayered(schema))
   await addBaseline(Variant.ElkStress, () => layoutWithElkStress(schema))
   if (holaPath !== undefined)
-    await addBaseline(Variant.Hola, () =>
-      layoutWithHola({ schema, binaryPath: holaPath }),
+    await addBaseline(
+      Variant.Hola,
+      async () =>
+        compactLayout({
+          schema,
+          positions: await layoutWithHola({ schema, binaryPath: holaPath }),
+        }),
+      'HOLA positions compacted by order-keeping x and y sweeps to the optimizer gaps',
     )
 
   for (const [variant, autoClusters] of [

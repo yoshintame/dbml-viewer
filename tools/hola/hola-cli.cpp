@@ -25,13 +25,17 @@ static int findRoot(std::vector<int> &p, int x) {
 int main(int argc, char **argv) {
     unsigned seed = 1;
     double gap = 80;
+    double iel = 0;
+    double padding = -1;
     bool verbose = false;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--seed" && i + 1 < argc) seed = (unsigned)std::strtoul(argv[++i], nullptr, 10);
         else if (a == "--gap" && i + 1 < argc) gap = std::strtod(argv[++i], nullptr);
+        else if (a == "--iel" && i + 1 < argc) iel = std::strtod(argv[++i], nullptr);
+        else if (a == "--padding" && i + 1 < argc) padding = std::strtod(argv[++i], nullptr);
         else if (a == "-v") verbose = true;
-        else { std::cerr << "usage: hola-cli [--seed N] [--gap PX] [-v] < graph.txt\n"; return 2; }
+        else { std::cerr << "usage: hola-cli [--seed N] [--gap PX] [--iel PX] [--padding SCALAR] [-v] < graph.txt\n"; return 2; }
     }
 
     std::vector<InNode> nodes;
@@ -88,11 +92,18 @@ int main(int argc, char **argv) {
         std::map<int, dialect::Node_SP> local;
         double spread = 100.0 * std::sqrt((double)comp.size()) + 200.0;
         std::uniform_real_distribution<double> U(-spread, spread);
-        for (int id : comp) local[id] = G.addNode(U(rng), U(rng), nodes[id].w, nodes[id].h);
+        for (int id : comp)
+            local[id] = iel > 0 ? G.addNode(U(rng), U(rng), iel / 2, iel / 2)
+                                : G.addNode(U(rng), U(rng), nodes[id].w, nodes[id].h);
+        if (iel > 0) {
+            G.getIEL();
+            for (int id : comp) local[id]->setDims(nodes[id].w, nodes[id].h);
+        }
         for (auto &e : edgeSet)
             if (local.count(e.first)) G.addEdge(local[e.first], local[e.second]);
         if (comp.size() > 1) {
             dialect::HolaOpts opts;
+            if (padding >= 0) opts.nodePaddingScalar = padding;
             dialect::doHOLA(G, opts);
         }
         Box b{1e300, -1e300, 1e300, -1e300};
