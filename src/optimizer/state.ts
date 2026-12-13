@@ -1,4 +1,5 @@
 import {
+  getBlockInsets,
   getTableHeight,
   getTableWidth,
   type Positions,
@@ -49,15 +50,12 @@ export function realizeState({
 
     macroColumn.forEach((block, blockIndex) => {
       y += block.offsetRows * tableGeometry.rowHeight
-      const padding =
-        block.groupId === undefined ? 0 : tableGeometry.groupPadding
-      const header =
-        block.groupId === undefined ? 0 : tableGeometry.groupHeaderHeight
+      const insets = getBlockInsets(block.groupId)
       let innerX =
         x +
-        padding +
+        insets.left +
         Math.round((macroWidth - (blockWidths[blockIndex] ?? 0)) / 2)
-      const innerY = y + padding + header
+      const innerY = y + insets.top
       let blockContentHeight = 0
 
       for (const column of block.columns) {
@@ -78,7 +76,8 @@ export function realizeState({
         innerX += columnWidth + columnSpacing.columnGap
       }
 
-      y += blockContentHeight + 2 * padding + header + columnSpacing.blockGap
+      y +=
+        blockContentHeight + insets.top + insets.bottom + columnSpacing.blockGap
     })
 
     x += macroWidth + columnSpacing.macroColumnGap
@@ -93,7 +92,7 @@ interface GetBlockWidthInput {
 }
 
 function getBlockWidth({ block, tablesById }: GetBlockWidthInput) {
-  const padding = block.groupId === undefined ? 0 : tableGeometry.groupPadding
+  const insets = getBlockInsets(block.groupId)
   const columnsWidth = block.columns.reduce(
     (sum, column) => sum + getColumnWidth({ column, tablesById }),
     0,
@@ -101,7 +100,8 @@ function getBlockWidth({ block, tablesById }: GetBlockWidthInput) {
   return (
     columnsWidth +
     Math.max(0, block.columns.length - 1) * columnSpacing.columnGap +
-    2 * padding
+    insets.left +
+    insets.right
   )
 }
 

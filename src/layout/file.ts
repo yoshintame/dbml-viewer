@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { getGroupBox, getTableRects, type Positions } from '#src/geometry/index'
+import {
+  getGroupBoxes,
+  getTableRects,
+  type Positions,
+} from '#src/geometry/index'
 import type { RoutedEdge } from '#src/routing/index'
 import type { Schema } from '#src/schema/index'
 
@@ -49,12 +53,11 @@ export function toLayoutFile({
   return {
     schema: schema.name,
     tables: [...rectsByTable].map(([id, rect]) => ({ id, ...rect })),
-    groups: schema.groups.flatMap((group) => {
-      const box = getGroupBox({ group, rectsByTable })
-      return box === undefined
-        ? []
-        : [{ id: group.id, name: group.name, ...box }]
-    }),
+    groups: getGroupBoxes({ schema, rectsByTable }).map(({ group, box }) => ({
+      id: group.id,
+      name: group.name,
+      ...box,
+    })),
     edges: edges.flatMap((edge) => {
       const ref = refsById.get(edge.refId)
       if (ref === undefined) return []

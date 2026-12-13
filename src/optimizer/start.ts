@@ -1,4 +1,5 @@
 import {
+  getBlockInsets,
   getTableHeight,
   getTableWidth,
   type Positions,
@@ -58,10 +59,7 @@ export function getStateFromPositions({
       })
     }
 
-    const padding =
-      blockSpec.groupId === undefined ? 0 : tableGeometry.groupPadding
-    const header =
-      blockSpec.groupId === undefined ? 0 : tableGeometry.groupHeaderHeight
+    const insets = getBlockInsets(blockSpec.groupId)
     const block: Block = {
       id: blockSpec.id,
       groupId: blockSpec.groupId,
@@ -71,14 +69,14 @@ export function getStateFromPositions({
     return [
       {
         block,
-        left: Math.min(...members.map((member) => member.x)) - padding,
+        left: Math.min(...members.map((member) => member.x)) - insets.left,
         right:
           Math.max(...members.map((member) => member.x + member.width)) +
-          padding,
-        top: contentTop - padding - header,
+          insets.right,
+        top: contentTop - insets.top,
         bottom:
           Math.max(...members.map((member) => member.y + member.height)) +
-          padding,
+          insets.bottom,
       },
     ]
   })

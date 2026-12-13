@@ -1,8 +1,8 @@
 import { escape } from 'es-toolkit/string'
 
 import {
-  getBounds,
-  getGroupBox,
+  getDiagramBounds,
+  getGroupBoxes,
   getTableRects,
   type Point,
   type Positions,
@@ -39,21 +39,12 @@ interface RenderSvgInput {
 
 export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
   const rectsByTable = getTableRects({ schema, positions })
-  const groupBoxes = schema.groups.flatMap((group, index) => {
-    const box = getGroupBox({ group, rectsByTable })
-    const color =
-      group.color ??
-      style.groupPalette[index % style.groupPalette.length] ??
-      '#e5e7eb'
-    return box === undefined ? [] : [{ name: group.name, box, color }]
+  const groupBoxes = getGroupBoxes({ schema, rectsByTable })
+  const bounds = getDiagramBounds({
+    rects: [...rectsByTable.values()],
+    groupBoxes,
+    edges,
   })
-  const bounds = getBounds([
-    ...rectsByTable.values(),
-    ...groupBoxes.map(({ box }) => box),
-    ...edges.flatMap((edge) =>
-      edge.points.map((point) => ({ ...point, width: 0, height: 0 })),
-    ),
-  ])
   const viewBox = [
     bounds.x - style.margin,
     bounds.y - style.margin,
@@ -62,8 +53,17 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
   ]
   const cardinalityByRef = new Map(schema.refs.map((ref) => [ref.id, ref]))
 
-  const groupsSvg = groupBoxes.map(({ name, box, color }) =>
-    renderGroup({ name, box, color }),
+  const groupsSvg = groupBoxes.map(({ group, box }) =>
+    renderGroup({
+      name: group.name,
+      box,
+      color:
+        group.color ??
+        style.groupPalette[
+          schema.groups.indexOf(group) % style.groupPalette.length
+        ] ??
+        '#e5e7eb',
+    }),
   )
   const tablesSvg = schema.tables.flatMap((table) => {
     const rect = rectsByTable.get(table.id)

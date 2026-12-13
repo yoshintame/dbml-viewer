@@ -9,14 +9,14 @@ import {
   getFieldRowOffset,
   getTableHeight,
   getTableWidth,
+  groupInsets,
   type Positions,
-  tableGeometry,
 } from '#src/geometry/index'
 import type { Schema, Table } from '#src/schema/index'
 
 const elk = new ELK()
 
-const groupPadding = `[top=${tableGeometry.groupPadding + tableGeometry.groupHeaderHeight},left=${tableGeometry.groupPadding},bottom=${tableGeometry.groupPadding},right=${tableGeometry.groupPadding}]`
+const groupPadding = `[top=${groupInsets.top},left=${groupInsets.left},bottom=${groupInsets.bottom},right=${groupInsets.right}]`
 
 export async function layoutWithElkLayered(schema: Schema): Promise<Positions> {
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]))

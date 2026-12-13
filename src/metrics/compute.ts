@@ -1,9 +1,9 @@
 import {
   doesSegmentEnterRect,
   geometryTolerance,
-  getBounds,
+  getDiagramBounds,
   getFieldRowOffset,
-  getGroupBox,
+  getGroupBoxes,
   getRectIntersectionArea,
   getSegmentLength,
   getSegments,
@@ -59,18 +59,12 @@ export function computeMetrics({
 }: ComputeMetricsInput): Metrics {
   const rectsByTable = getTableRects({ schema, positions })
   const segmentsByEdge = edges.map((edge) => getSegments(edge.points))
-  const groupBoxes = schema.groups.flatMap((group) => {
-    const box = getGroupBox({ group, rectsByTable })
-    return box === undefined ? [] : [{ group, box }]
+  const groupBoxes = getGroupBoxes({ schema, rectsByTable })
+  const bounds = getDiagramBounds({
+    rects: [...rectsByTable.values()],
+    groupBoxes,
+    edges,
   })
-
-  const bounds = getBounds([
-    ...rectsByTable.values(),
-    ...groupBoxes.map(({ box }) => box),
-    ...edges.flatMap((edge) =>
-      edge.points.map((point) => ({ ...point, width: 0, height: 0 })),
-    ),
-  ])
 
   return {
     hard: {
