@@ -4,7 +4,6 @@ import {
   getDiagramBounds,
   getGroupBoxes,
   getTableRects,
-  type Point,
   type Positions,
   type Rect,
   tableGeometry,
@@ -12,9 +11,13 @@ import {
 import type { RoutedEdge } from '#src/routing/index'
 import { Cardinality, type Schema, type Table } from '#src/schema/index'
 
+import { formatNumber } from './format'
+import { getRoundedPath } from './path'
+
 const style = {
   margin: 48,
   edgeColor: '#6b7a8c',
+  edgeCornerRadius: 9,
   tableHeaderColor: '#316896',
   tableBorderColor: '#c5ced8',
   groupPalette: [
@@ -73,7 +76,7 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
     const ref = cardinalityByRef.get(edge.refId)
     if (ref === undefined) return []
     return [
-      `<polyline points="${formatPoints(edge.points)}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
+      `<path d="${getRoundedPath({ points: edge.points, radius: style.edgeCornerRadius })}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
     ]
   })
 
@@ -144,14 +147,4 @@ function renderTable({ table, rect }: RenderTableInput) {
     ].join('')
   })
   return ['<g class="table">', ...header, ...rows, '</g>'].join('\n')
-}
-
-function formatPoints(points: Point[]) {
-  return points
-    .map((point) => `${formatNumber(point.x)},${formatNumber(point.y)}`)
-    .join(' ')
-}
-
-function formatNumber(value: number) {
-  return String(Math.round(value * 10) / 10)
 }
