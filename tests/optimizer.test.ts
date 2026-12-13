@@ -1,0 +1,161 @@
+import { describe, expect, test } from 'bun:test'
+
+import { getDisplacement, optimizeLayout } from '#src/optimizer/index'
+import { getGroupGridState, getStateFromPositions } from '#src/optimizer/start'
+import { realizeState } from '#src/optimizer/state'
+import { loadAvoid } from '#src/routing/index'
+import { parseDbml, type Schema } from '#src/schema/index'
+import { applySchemaEdit, SchemaEdit } from '#src/stability/index'
+
+async function loadFixture(name: string): Promise<Schema> {
+  return parseDbml({
+    name,
+    source: await Bun.file(`fixtures/public/${name}.dbml`).text(),
+  })
+}
+
+const quick = 0.25
+
+describe('column state', () => {
+  test('reading a realized state back from its positions reproduces the same positions', async () => {
+    const schema = await loadFixture('sakila')
+    const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
+    const optimized = await optimizeLayout({
+      schema,
+      avoid: await loadAvoid(),
+      seed: 3,
+      iterationScale: quick,
+    })
+    const grid = realizeState({ state: getGroupGridState(schema), tablesById })
+
+    for (const positions of [grid, optimized.positions]) {
+      const roundTrip = realizeState({
+        state: getStateFromPositions({ schema, positions }),
+        tablesById,
+      })
+      expect(roundTrip).toEqual(positions)
+    }
+  }, 60_000)
+})
+
+describe('determinism', () => {
+  test('the same schema and seed give identical positions, routes and scores', async () => {
+    const schema = await loadFixture('northwind')
+    const avoid = await loadAvoid()
+    const first = await optimizeLayout({
+      schema,
+      avoid,
+      seed: 7,
+      iterationScale: quick,
+    })
+    const second = await optimizeLayout({
+      schema,
+      avoid,
+      seed: 7,
+      iterationScale: quick,
+    })
+
+    expect([...second.positions]).toEqual([...first.positions])
+    expect(second.edges).toEqual(first.edges)
+    expect(second.score).toEqual(first.score)
+  }, 60_000)
+})
+
+describe('stability', () => {
+  test.each([
+    SchemaEdit.RenameField,
+    SchemaEdit.DeleteField,
+    SchemaEdit.AddRef,
+  ])(
+    '%s keeps every pre-existing sakila table in place when the previous layout is given',
+    async (edit) => {
+      const schema = await loadFixture('sakila')
+      const avoid = await loadAvoid()
+      const base = await optimizeLayout({
+        schema,
+        avoid,
+        seed: 1,
+        iterationScale: quick,
+      })
+      const edited = applySchemaEdit(schema, edit)
+      const next = await optimizeLayout({
+        schema: edited,
+        avoid,
+        seed: 1,
+        previous: base.positions,
+        iterationScale: quick,
+      })
+
+      expect(
+        getDisplacement({ previous: base.positions, next: next.positions })
+          .movedTables,
+      ).toBe(0)
+    },
+    60_000,
+  )
+
+  test('adding a table moves at most two pre-existing tables, while a fresh re-layout moves most of them', async () => {
+    const schema = await loadFixture('sakila')
+    const avoid = await loadAvoid()
+    const base = await optimizeLayout({
+      schema,
+      avoid,
+      seed: 1,
+      iterationScale: quick,
+    })
+    const edited = applySchemaEdit(schema, SchemaEdit.AddTable)
+    const anchored = await optimizeLayout({
+      schema: edited,
+      avoid,
+      seed: 1,
+      previous: base.positions,
+      iterationScale: quick,
+    })
+    const fresh = await optimizeLayout({
+      schema: edited,
+      avoid,
+      seed: 2,
+      iterationScale: quick,
+    })
+
+    expect(anchored.positions.has('edit_audit_event')).toBe(true)
+    expect(
+      getDisplacement({ previous: base.positions, next: anchored.positions })
+        .movedTables,
+    ).toBeLessThanOrEqual(2)
+    expect(
+      getDisplacement({ previous: base.positions, next: fresh.positions })
+        .movedTables,
+    ).toBeGreaterThan(8)
+  }, 60_000)
+})
+
+describe('schema edits', () => {
+  test('deleting a field drops an unreferenced column and shifts later ref field indexes', async () => {
+    const schema = await loadFixture('sakila')
+    const edited = applySchemaEdit(schema, SchemaEdit.DeleteField)
+    const changed = edited.tables.filter(
+      (table, index) =>
+        table.fields.length !== schema.tables[index]?.fields.length,
+    )
+
+    expect(changed.map((table) => table.id)).toEqual(['film'])
+    for (const ref of edited.refs) {
+      const original = schema.refs.find((candidate) => candidate.id === ref.id)
+      const fieldName = (end: typeof ref.source, tables: Schema['tables']) =>
+        tables.find((table) => table.id === end.tableId)?.fields[end.fieldIndex]
+          ?.name
+      expect([
+        fieldName(ref.source, edited.tables),
+        fieldName(ref.target, edited.tables),
+      ]).toEqual([
+        original === undefined
+          ? undefined
+          : fieldName(original.source, schema.tables),
+        original === undefined
+          ? undefined
+          : fieldName(original.target, schema.tables),
+      ])
+    }
+  })
+})

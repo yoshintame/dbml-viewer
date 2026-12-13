@@ -199,7 +199,6 @@ function countSharedSegments({
   edges,
   segmentsByEdge,
 }: CountSharedSegmentsInput) {
-  const endpointsByEdge = edges.map((edge) => getEndpoints(edge.points))
   const { horizontal, vertical } = getAxisSegments(segmentsByEdge)
   const sharingPairs = new Set<number>()
 
@@ -230,13 +229,19 @@ function countSharedSegments({
               a: { x: segment.fixed, y: start },
               b: { x: segment.fixed, y: end },
             }
-        const commonEnds = (endpointsByEdge[segment.edgeIndex] ?? []).filter(
-          (point) =>
-            (endpointsByEdge[other.edgeIndex] ?? []).some((otherPoint) =>
-              isSamePoint(point, otherPoint),
-            ),
+        const midpoint = {
+          x: (overlap.a.x + overlap.b.x) / 2,
+          y: (overlap.a.y + overlap.b.y) / 2,
+        }
+        const bundle = getCommonTail(
+          edges[segment.edgeIndex]?.points ?? [],
+          edges[other.edgeIndex]?.points ?? [],
         )
-        if (commonEnds.some((point) => isPointOnSegment(point, overlap)))
+        if (
+          bundle.some((bundleSegment) =>
+            isPointOnSegment(midpoint, bundleSegment),
+          )
+        )
           continue
         const low = Math.min(segment.edgeIndex, other.edgeIndex)
         const high = Math.max(segment.edgeIndex, other.edgeIndex)
@@ -248,10 +253,44 @@ function countSharedSegments({
   return sharingPairs.size
 }
 
-function getEndpoints(points: Point[]) {
-  const first = points[0]
-  const last = points.at(-1)
-  return first === undefined || last === undefined ? [] : [first, last]
+function getCommonTail(first: Point[], second: Point[]): Segment[] {
+  const orientations: [Point[], Point[]][] = [
+    [first, second],
+    [first, second.toReversed()],
+    [first.toReversed(), second],
+    [first.toReversed(), second.toReversed()],
+  ]
+  return orientations.flatMap(([a, b]) => {
+    const start = a[0]
+    const otherStart = b[0]
+    if (start === undefined || otherStart === undefined) return []
+    if (!isSamePoint(start, otherStart)) return []
+    return walkCommonTail(a, b)
+  })
+}
+
+function walkCommonTail(a: Point[], b: Point[]): Segment[] {
+  const tail: Segment[] = []
+  for (let index = 1; index < Math.min(a.length, b.length); index += 1) {
+    const from = a[index - 1]
+    const nextA = a[index]
+    const nextB = b[index]
+    if (from === undefined || nextA === undefined || nextB === undefined) break
+    if (isSamePoint(nextA, nextB)) {
+      tail.push({ a: from, b: nextA })
+      continue
+    }
+    const nearer =
+      getSegmentLength({ a: from, b: nextA }) <=
+      getSegmentLength({ a: from, b: nextB })
+        ? nextA
+        : nextB
+    const farther = nearer === nextA ? nextB : nextA
+    if (isPointOnSegment(nearer, { a: from, b: farther }))
+      tail.push({ a: from, b: nearer })
+    break
+  }
+  return tail
 }
 
 interface CountEndpointsOffRowInput {
