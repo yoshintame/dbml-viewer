@@ -47,13 +47,18 @@ function routeWithLibavoid({
     positions,
     bundleCommonPorts: true,
   })
-  if (countSharedSegments({ schema, edges: bundled }) === 0) return bundled
-  return routeWithBuffers({
+  const bundledShared = countSharedSegments({ schema, edges: bundled })
+  if (bundledShared === 0) return bundled
+
+  const nudged = routeWithBuffers({
     avoid,
     schema,
     positions,
     bundleCommonPorts: false,
   })
+  return countSharedSegments({ schema, edges: nudged }) < bundledShared
+    ? nudged
+    : bundled
 }
 
 interface RouteWithBuffersInput extends RouteWithLibavoidInput {
