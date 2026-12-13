@@ -36,9 +36,7 @@ export function realizeState({
   tablesById,
 }: RealizeStateInput): Positions {
   const positions: Positions = new Map()
-  const leadingOffsetRows = Math.min(
-    ...state.macroColumns.map((macroColumn) => macroColumn[0]?.offsetRows ?? 0),
-  )
+  const blockTops: number[] = []
   let x = 0
 
   for (const macroColumn of state.macroColumns) {
@@ -46,7 +44,7 @@ export function realizeState({
       getBlockWidth({ block, tablesById }),
     )
     const macroWidth = Math.max(0, ...blockWidths)
-    let y = -leadingOffsetRows * tableGeometry.rowHeight
+    let y = 0
 
     macroColumn.forEach((block, blockIndex) => {
       y += block.offsetRows * tableGeometry.rowHeight
@@ -57,6 +55,7 @@ export function realizeState({
         Math.round((macroWidth - (blockWidths[blockIndex] ?? 0)) / 2)
       const innerY = y + insets.top
       let blockContentHeight = 0
+      let blockContentTop = Number.POSITIVE_INFINITY
 
       for (const column of block.columns) {
         const columnWidth = getColumnWidth({ column, tablesById })
@@ -67,6 +66,7 @@ export function realizeState({
             (state.offsetRowsByTable.get(tableId) ?? 0) *
             tableGeometry.rowHeight
           positions.set(tableId, { x: innerX, y: tableY })
+          blockContentTop = Math.min(blockContentTop, tableY)
           tableY += getTableHeight(table) + columnSpacing.tableGap
         }
         blockContentHeight = Math.max(
@@ -76,6 +76,7 @@ export function realizeState({
         innerX += columnWidth + columnSpacing.columnGap
       }
 
+      blockTops.push(blockContentTop - insets.top)
       y +=
         blockContentHeight + insets.top + insets.bottom + columnSpacing.blockGap
     })
@@ -83,7 +84,13 @@ export function realizeState({
     x += macroWidth + columnSpacing.macroColumnGap
   }
 
-  return positions
+  const top = Math.min(...blockTops)
+  return new Map(
+    [...positions].map(([tableId, point]) => [
+      tableId,
+      { x: point.x, y: point.y - top },
+    ]),
+  )
 }
 
 interface GetBlockWidthInput {
