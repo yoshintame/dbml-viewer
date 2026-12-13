@@ -22,6 +22,7 @@ export {
 } from './tables'
 export {
   doesSegmentEnterRect,
+  getAxisSegments,
   geometryTolerance,
   getSegmentLength,
   getSegments,

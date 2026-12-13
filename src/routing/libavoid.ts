@@ -13,6 +13,7 @@ import type { Schema } from '#src/schema/index'
 
 import { routeManhattan } from './manhattan'
 import { type RoutedEdge, type RouteLayout, routingConfig } from './model'
+import { countSharedSegments } from './overlaps'
 import { simplifyPolyline } from './polyline'
 
 let loadedAvoid: Avoid | undefined
@@ -40,9 +41,40 @@ function routeWithLibavoid({
   schema,
   positions,
 }: RouteWithLibavoidInput): RoutedEdge[] {
+  const bundled = routeWithBuffers({
+    avoid,
+    schema,
+    positions,
+    bundleCommonPorts: true,
+  })
+  if (countSharedSegments({ schema, edges: bundled }) === 0) return bundled
+  return routeWithBuffers({
+    avoid,
+    schema,
+    positions,
+    bundleCommonPorts: false,
+  })
+}
+
+interface RouteWithBuffersInput extends RouteWithLibavoidInput {
+  bundleCommonPorts: boolean
+}
+
+function routeWithBuffers({
+  avoid,
+  schema,
+  positions,
+  bundleCommonPorts,
+}: RouteWithBuffersInput): RoutedEdge[] {
   let edges: AttemptedEdge[] = []
   for (const bufferDistance of getBufferDistances()) {
-    edges = routeOnce({ avoid, schema, positions, bufferDistance })
+    edges = routeOnce({
+      avoid,
+      schema,
+      positions,
+      bufferDistance,
+      bundleCommonPorts,
+    })
     if (edges.every((edge) => edge.isValid)) break
   }
 
@@ -77,7 +109,7 @@ interface AttemptedEdge extends RoutedEdge {
   isValid: boolean
 }
 
-interface RouteOnceInput extends RouteWithLibavoidInput {
+interface RouteOnceInput extends RouteWithBuffersInput {
   bufferDistance: number
 }
 
@@ -86,6 +118,7 @@ function routeOnce({
   schema,
   positions,
   bufferDistance,
+  bundleCommonPorts,
 }: RouteOnceInput): AttemptedEdge[] {
   const rectsByTable = getTableRects({ schema, positions })
   const router = new avoid.Router(avoid.RouterFlag.OrthogonalRouting)
@@ -117,7 +150,7 @@ function routeOnce({
     )
     router.setRoutingOption(
       avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint,
-      routingConfig.nudgeCommonEndPoint,
+      !bundleCommonPorts,
     )
     router.setRoutingOption(
       avoid.RoutingOption.nudgeOrthogonalTouchingColinearSegments,

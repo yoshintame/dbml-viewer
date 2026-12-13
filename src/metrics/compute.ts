@@ -1,6 +1,7 @@
 import {
   doesSegmentEnterRect,
   geometryTolerance,
+  getAxisSegments,
   getDiagramBounds,
   getFieldRowOffset,
   getGroupBoxes,
@@ -8,15 +9,13 @@ import {
   getSegmentLength,
   getSegments,
   getTableRects,
-  isHorizontal,
-  isVertical,
   type Point,
   type Positions,
   type Rect,
   type Segment,
   tableGeometry,
 } from '#src/geometry/index'
-import type { RoutedEdge } from '#src/routing/index'
+import { countSharedSegments, type RoutedEdge } from '#src/routing/index'
 import type { RefEnd, Schema } from '#src/schema/index'
 
 import { getAffinityDistance } from './affinity'
@@ -74,7 +73,7 @@ export function computeMetrics({
         segmentsByEdge,
         rects: [...rectsByTable.values()],
       }),
-      sharedSegments: countSharedSegments({ schema, edges, segmentsByEdge }),
+      sharedSegments: countSharedSegments({ schema, edges }),
       endpointsOffRow: countEndpointsOffRow({ schema, edges, rectsByTable }),
     },
     soft: {
@@ -152,109 +151,6 @@ function overlapsBoundingBox({ a, b }: Segment, rect: Rect) {
       ? true
       : Math.min(a.y, b.y) >= rect.y + rect.height
   return separatedX ? false : !separatedY
-}
-
-interface AxisSegment {
-  edgeIndex: number
-  fixed: number
-  start: number
-  end: number
-}
-
-function getAxisSegments(segmentsByEdge: Segment[][]) {
-  const horizontal: AxisSegment[] = []
-  const vertical: AxisSegment[] = []
-  segmentsByEdge.forEach((segments, edgeIndex) => {
-    for (const segment of segments) {
-      const { a, b } = segment
-      if (isHorizontal(segment))
-        horizontal.push({
-          edgeIndex,
-          fixed: a.y,
-          start: Math.min(a.x, b.x),
-          end: Math.max(a.x, b.x),
-        })
-      else if (isVertical(segment))
-        vertical.push({
-          edgeIndex,
-          fixed: a.x,
-          start: Math.min(a.y, b.y),
-          end: Math.max(a.y, b.y),
-        })
-    }
-  })
-  return { horizontal, vertical }
-}
-
-interface CountSharedSegmentsInput {
-  schema: Schema
-  edges: RoutedEdge[]
-  segmentsByEdge: Segment[][]
-}
-
-function countSharedSegments({
-  schema,
-  edges,
-  segmentsByEdge,
-}: CountSharedSegmentsInput) {
-  const { horizontal, vertical } = getAxisSegments(segmentsByEdge)
-  const portsByEdge = getPortsByEdge({ schema, edges })
-  const sharingPairs = new Set<number>()
-
-  for (const segments of [horizontal, vertical]) {
-    const sorted = segments.toSorted((a, b) => a.fixed - b.fixed)
-    sorted.forEach((segment, index) => {
-      for (
-        let otherIndex = index + 1;
-        otherIndex < sorted.length;
-        otherIndex += 1
-      ) {
-        const other = sorted[otherIndex]
-        if (other === undefined) break
-        if (other.fixed - segment.fixed >= geometryTolerance) break
-        if (other.edgeIndex === segment.edgeIndex) continue
-        const start = Math.max(segment.start, other.start)
-        const end = Math.min(segment.end, other.end)
-        if (end - start <= geometryTolerance) continue
-        if (
-          haveCommonPort(
-            portsByEdge[segment.edgeIndex],
-            portsByEdge[other.edgeIndex],
-          )
-        )
-          continue
-        const low = Math.min(segment.edgeIndex, other.edgeIndex)
-        const high = Math.max(segment.edgeIndex, other.edgeIndex)
-        sharingPairs.add(low * edges.length + high)
-      }
-    })
-  }
-
-  return sharingPairs.size
-}
-
-interface GetPortsByEdgeInput {
-  schema: Schema
-  edges: RoutedEdge[]
-}
-
-function getPortsByEdge({ schema, edges }: GetPortsByEdgeInput) {
-  const refsById = new Map(schema.refs.map((ref) => [ref.id, ref]))
-  return edges.map((edge) => {
-    const ref = refsById.get(edge.refId)
-    return ref === undefined
-      ? []
-      : [ref.source, ref.target].map(
-          ({ tableId, fieldIndex }) => `${tableId}#${fieldIndex}`,
-        )
-  })
-}
-
-function haveCommonPort(
-  first: string[] | undefined,
-  second: string[] | undefined,
-) {
-  return (first ?? []).some((port) => (second ?? []).includes(port))
 }
 
 interface CountEndpointsOffRowInput {
