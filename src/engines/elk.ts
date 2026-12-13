@@ -10,11 +10,18 @@ import {
   getTableHeight,
   getTableWidth,
   groupInsets,
+  type Point,
   type Positions,
+  Side,
 } from '#src/geometry/index'
 import type { Schema, Table } from '#src/schema/index'
 
 const elk = new ELK()
+
+const elkPortSides = {
+  [Side.Left]: 'WEST',
+  [Side.Right]: 'EAST',
+} as const satisfies Record<Side, string>
 
 const groupPadding = `[top=${groupInsets.top},left=${groupInsets.left},bottom=${groupInsets.bottom},right=${groupInsets.right}]`
 
@@ -27,24 +34,24 @@ export async function layoutWithElkLayered(schema: Schema): Promise<Positions> {
 
   for (const ref of schema.refs) {
     if (ref.source.tableId === ref.target.tableId) continue
-    portIds.add(getPortId(ref.target.tableId, ref.target.fieldIndex, 'east'))
-    portIds.add(getPortId(ref.source.tableId, ref.source.fieldIndex, 'west'))
+    portIds.add(getPortId({ ...ref.target, side: Side.Right }))
+    portIds.add(getPortId({ ...ref.source, side: Side.Left }))
   }
 
   for (const [tableId, node] of tableNodes) {
     const table = tablesById.get(tableId)
     if (table === undefined) continue
     node.ports = table.fields.flatMap((_, fieldIndex) =>
-      (['west', 'east'] as const).flatMap((side) => {
-        const id = getPortId(tableId, fieldIndex, side)
+      [Side.Left, Side.Right].flatMap((side) => {
+        const id = getPortId({ tableId, fieldIndex, side })
         if (!portIds.has(id)) return []
         const port: ElkPort = {
           id,
           width: 1,
           height: 1,
-          x: side === 'west' ? -1 : (node.width ?? 0),
+          x: side === Side.Left ? -1 : (node.width ?? 0),
           y: getFieldRowOffset(fieldIndex),
-          layoutOptions: { 'elk.port.side': side === 'west' ? 'WEST' : 'EAST' },
+          layoutOptions: { 'elk.port.side': elkPortSides[side] },
         }
         return [port]
       }),
@@ -55,8 +62,8 @@ export async function layoutWithElkLayered(schema: Schema): Promise<Positions> {
     .filter((ref) => ref.source.tableId !== ref.target.tableId)
     .map((ref) => ({
       id: ref.id,
-      sources: [getPortId(ref.target.tableId, ref.target.fieldIndex, 'east')],
-      targets: [getPortId(ref.source.tableId, ref.source.fieldIndex, 'west')],
+      sources: [getPortId({ ...ref.target, side: Side.Right })],
+      targets: [getPortId({ ...ref.source, side: Side.Left })],
     }))
 
   const layeredOptions: LayoutOptions = {
@@ -80,7 +87,10 @@ export async function layoutWithElkLayered(schema: Schema): Promise<Positions> {
     edges,
   }
 
-  return getAbsolutePositions(await elk.layout(root))
+  return getAbsolutePositions({
+    root: await elk.layout(root),
+    groupNodeIds: getGroupNodeIds(schema),
+  })
 }
 
 export async function layoutWithElkStress(schema: Schema): Promise<Positions> {
@@ -153,7 +163,10 @@ export async function layoutWithElkStress(schema: Schema): Promise<Positions> {
   })
 
   const separated = await removeOverlaps(stressed)
-  return getAbsolutePositions(separated)
+  return getAbsolutePositions({
+    root: separated,
+    groupNodeIds: getGroupNodeIds(schema),
+  })
 }
 
 async function removeOverlaps(root: ElkNode): Promise<ElkNode> {
@@ -225,7 +238,13 @@ function getLayeredTableNode(table: Table): ElkNode {
   }
 }
 
-function getPortId(tableId: string, fieldIndex: number, side: 'west' | 'east') {
+interface GetPortIdInput {
+  tableId: string
+  fieldIndex: number
+  side: Side
+}
+
+function getPortId({ tableId, fieldIndex, side }: GetPortIdInput) {
   return `${tableId}#${fieldIndex}#${side}`
 }
 
@@ -233,18 +252,37 @@ function getGroupNodeId(groupId: string) {
   return `group:${groupId}`
 }
 
-function getAbsolutePositions(root: ElkNode): Positions {
+function getGroupNodeIds(schema: Schema) {
+  return new Set(schema.groups.map((group) => getGroupNodeId(group.id)))
+}
+
+interface VisitNodeInput {
+  node: ElkNode
+  offset: Point
+}
+
+interface GetAbsolutePositionsInput {
+  root: ElkNode
+  groupNodeIds: Set<string>
+}
+
+function getAbsolutePositions({
+  root,
+  groupNodeIds,
+}: GetAbsolutePositionsInput): Positions {
   const positions: Positions = new Map()
 
-  function visit(node: ElkNode, offsetX: number, offsetY: number) {
+  function visit({ node, offset }: VisitNodeInput) {
     for (const child of node.children ?? []) {
-      const x = offsetX + (child.x ?? 0)
-      const y = offsetY + (child.y ?? 0)
-      if (child.id.startsWith('group:')) visit(child, x, y)
-      else positions.set(child.id, { x, y })
+      const position = {
+        x: offset.x + (child.x ?? 0),
+        y: offset.y + (child.y ?? 0),
+      }
+      if (groupNodeIds.has(child.id)) visit({ node: child, offset: position })
+      else positions.set(child.id, position)
     }
   }
 
-  visit(root, 0, 0)
+  visit({ node: root, offset: { x: 0, y: 0 } })
   return positions
 }

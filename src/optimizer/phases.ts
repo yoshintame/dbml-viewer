@@ -125,7 +125,7 @@ function runChain({
       optimizerConfig.startTemperature *
       (optimizerConfig.endTemperature / optimizerConfig.startTemperature) **
         progress
-    const proposal = applyRandomMove(current, random)
+    const proposal = applyRandomMove({ state: current, random })
     const proposalScore = evaluateCheap({ context, state: proposal })
     const delta = proposalScore - currentScore
     const accepted =
@@ -241,7 +241,7 @@ export function polish({ context, start, seed }: PolishInput) {
   for (let iteration = 0; iteration < evaluations; iteration += 1) {
     const proposal = evaluateFull({
       context,
-      state: applyRandomMove(best.state, random),
+      state: applyRandomMove({ state: best.state, random }),
     })
     routingMs.push(proposal.routingMs)
     if (proposal.total < best.total) best = proposal

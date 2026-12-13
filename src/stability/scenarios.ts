@@ -45,7 +45,7 @@ export async function runStabilityScenarios({
   const scenarios: StabilityResult[] = []
 
   for (const edit of Object.values(SchemaEdit)) {
-    const edited = applySchemaEdit(schema, edit)
+    const edited = applySchemaEdit({ schema, edit })
     const withPrevious = await optimizeLayout({
       schema: edited,
       avoid,

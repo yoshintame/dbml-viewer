@@ -360,7 +360,7 @@ describe('score', () => {
       },
     }
 
-    expect(scoreMetrics(metrics)).toEqual({
+    expect(scoreMetrics({ metrics })).toEqual({
       hard: scoreWeights.tableOverlap,
       crossings: 2 * scoreWeights.crossing,
       bends: 3 * scoreWeights.bend,

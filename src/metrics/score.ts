@@ -36,10 +36,15 @@ export interface ScoreBreakdown {
   total: number
 }
 
-export function scoreMetrics(
-  { hard, soft }: Metrics,
-  weights: ScoreWeights = scoreWeights,
-): ScoreBreakdown {
+interface ScoreMetricsInput {
+  metrics: Metrics
+  weights?: ScoreWeights
+}
+
+export function scoreMetrics({
+  metrics: { hard, soft },
+  weights = scoreWeights,
+}: ScoreMetricsInput): ScoreBreakdown {
   const hardScore =
     hard.tableOverlaps * weights.tableOverlap +
     hard.edgesThroughTables * weights.edgeThroughTable +

@@ -32,10 +32,15 @@ const moveWeights = [
 
 const totalMoveWeight = moveWeights.reduce((sum, [, weight]) => sum + weight, 0)
 
-export function applyRandomMove(
-  state: ColumnsState,
-  random: Random,
-): ColumnsState {
+interface ApplyRandomMoveInput {
+  state: ColumnsState
+  random: Random
+}
+
+export function applyRandomMove({
+  state,
+  random,
+}: ApplyRandomMoveInput): ColumnsState {
   const next = cloneState(state)
   const kind = pickMoveKind(random)
   const blocks = next.macroColumns.flat()
@@ -46,14 +51,17 @@ export function applyRandomMove(
   match(kind)
     .with(MoveKind.MoveTable, () => {
       if (multiTableBlocks.length > 0)
-        moveTableWithinBlock(random.pick(multiTableBlocks), random)
+        moveTableWithinBlock({ block: random.pick(multiTableBlocks), random })
     })
     .with(MoveKind.SwapTables, () => {
       if (multiTableBlocks.length > 0)
-        swapTablesWithinBlock(random.pick(multiTableBlocks), random)
+        swapTablesWithinBlock({
+          block: random.pick(multiTableBlocks),
+          random,
+        })
     })
-    .with(MoveKind.MoveBlock, () => moveBlock(next, random))
-    .with(MoveKind.SwapBlocks, () => swapBlocks(next, random))
+    .with(MoveKind.MoveBlock, () => moveBlock({ state: next, random }))
+    .with(MoveKind.SwapBlocks, () => swapBlocks({ state: next, random }))
     .with(MoveKind.ShiftTable, () => {
       const tableId = random.pick(
         blocks.flatMap((block) => block.columns.flat()),
@@ -91,7 +99,12 @@ function pickMoveKind(random: Random) {
   return MoveKind.MoveTable
 }
 
-function moveTableWithinBlock(block: Block, random: Random) {
+interface BlockMoveInput {
+  block: Block
+  random: Random
+}
+
+function moveTableWithinBlock({ block, random }: BlockMoveInput) {
   const tableCount = block.columns.flat().length
   const columnIndex = random.int(block.columns.length)
   const column = block.columns[columnIndex] ?? []
@@ -114,7 +127,7 @@ function moveTableWithinBlock(block: Block, random: Random) {
   block.columns = block.columns.filter((candidate) => candidate.length > 0)
 }
 
-function swapTablesWithinBlock(block: Block, random: Random) {
+function swapTablesWithinBlock({ block, random }: BlockMoveInput) {
   const slots = block.columns.flatMap((column, columnIndex) =>
     column.map((_, rowIndex) => [columnIndex, rowIndex] as const),
   )
@@ -130,7 +143,12 @@ function swapTablesWithinBlock(block: Block, random: Random) {
   secondColumn[second[1]] = firstTable
 }
 
-function moveBlock(state: ColumnsState, random: Random) {
+interface StateMoveInput {
+  state: ColumnsState
+  random: Random
+}
+
+function moveBlock({ state, random }: StateMoveInput) {
   const sourceIndex = random.int(state.macroColumns.length)
   const source = state.macroColumns[sourceIndex] ?? []
   if (source.length === 0) return
@@ -157,7 +175,7 @@ function moveBlock(state: ColumnsState, random: Random) {
   )
 }
 
-function swapBlocks(state: ColumnsState, random: Random) {
+function swapBlocks({ state, random }: StateMoveInput) {
   const slots = state.macroColumns.flatMap((macroColumn, macroIndex) =>
     macroColumn.map((_, blockIndex) => [macroIndex, blockIndex] as const),
   )

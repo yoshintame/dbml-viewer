@@ -77,7 +77,7 @@ describe('stability', () => {
         seed: 1,
         iterationScale: quick,
       })
-      const edited = applySchemaEdit(schema, edit)
+      const edited = applySchemaEdit({ schema, edit })
       const next = await optimizeLayout({
         schema: edited,
         avoid,
@@ -103,7 +103,7 @@ describe('stability', () => {
       seed: 1,
       iterationScale: quick,
     })
-    const edited = applySchemaEdit(schema, SchemaEdit.AddTable)
+    const edited = applySchemaEdit({ schema, edit: SchemaEdit.AddTable })
     const anchored = await optimizeLayout({
       schema: edited,
       avoid,
@@ -133,7 +133,7 @@ describe('stability', () => {
 describe('schema edits', () => {
   test('deleting a field drops an unreferenced column and shifts later ref field indexes', async () => {
     const schema = await loadFixture('sakila')
-    const edited = applySchemaEdit(schema, SchemaEdit.DeleteField)
+    const edited = applySchemaEdit({ schema, edit: SchemaEdit.DeleteField })
     const changed = edited.tables.filter(
       (table, index) =>
         table.fields.length !== schema.tables[index]?.fields.length,

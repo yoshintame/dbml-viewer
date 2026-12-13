@@ -2,6 +2,7 @@ import {
   getBlockInsets,
   getTableHeight,
   getTableWidth,
+  type Point,
   type Positions,
   tableGeometry,
 } from '#src/geometry/index'
@@ -42,7 +43,7 @@ export function getStateFromPositions({
       const table = tablesById.get(tableId)
       return position === undefined || table === undefined
         ? []
-        : [getPlacedTable(table, position)]
+        : [getPlacedTable({ table, position })]
     })
     if (members.length === 0) return []
 
@@ -115,10 +116,12 @@ export function getStateFromPositions({
   }
 }
 
-function getPlacedTable(
-  table: Table,
-  position: { x: number; y: number },
-): PlacedTable {
+interface GetPlacedTableInput {
+  table: Table
+  position: Point
+}
+
+function getPlacedTable({ table, position }: GetPlacedTableInput): PlacedTable {
   return {
     id: table.id,
     x: position.x,
@@ -160,8 +163,8 @@ export function getGroupGridState(schema: Schema): ColumnsState {
     const target = blockIdByTable.get(ref.target.tableId)
     if (source === undefined || target === undefined || source === target)
       continue
-    addWeight(blockWeights, source, target)
-    addWeight(blockWeights, target, source)
+    addWeight({ weightsById: blockWeights, from: source, to: target })
+    addWeight({ weightsById: blockWeights, from: target, to: source })
   }
 
   const orderedSpecs = orderByTraversal({
@@ -182,8 +185,16 @@ export function getGroupGridState(schema: Schema): ColumnsState {
       )
       if (!isInternal) continue
       if (ref.source.tableId === ref.target.tableId) continue
-      addWeight(tableWeights, ref.source.tableId, ref.target.tableId)
-      addWeight(tableWeights, ref.target.tableId, ref.source.tableId)
+      addWeight({
+        weightsById: tableWeights,
+        from: ref.source.tableId,
+        to: ref.target.tableId,
+      })
+      addWeight({
+        weightsById: tableWeights,
+        from: ref.target.tableId,
+        to: ref.source.tableId,
+      })
     }
     const orderedTables = orderByTraversal({
       ids: spec.tableIds,
@@ -212,11 +223,13 @@ export function getGroupGridState(schema: Schema): ColumnsState {
   return { macroColumns, offsetRowsByTable: new Map() }
 }
 
-function addWeight(
-  weightsById: Map<string, Map<string, number>>,
-  from: string,
-  to: string,
-) {
+interface AddWeightInput {
+  weightsById: Map<string, Map<string, number>>
+  from: string
+  to: string
+}
+
+function addWeight({ weightsById, from, to }: AddWeightInput) {
   const weights = weightsById.get(from) ?? new Map<string, number>()
   weights.set(to, (weights.get(to) ?? 0) + 1)
   weightsById.set(from, weights)

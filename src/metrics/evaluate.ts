@@ -43,5 +43,10 @@ export function evaluateLayout({
   const edges = route({ schema, positions })
   const routingMs = performance.now() - routedAt
   const metrics = computeMetrics({ schema, positions, edges })
-  return { edges, metrics, score: scoreMetrics(metrics, weights), routingMs }
+  return {
+    edges,
+    metrics,
+    score: scoreMetrics({ metrics, weights }),
+    routingMs,
+  }
 }

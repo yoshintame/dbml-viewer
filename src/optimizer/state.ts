@@ -62,7 +62,7 @@ export function realizeState({
         const columnWidth = getColumnWidth({ column, tablesById })
         let tableY = innerY
         for (const tableId of column) {
-          const table = getTable(tablesById, tableId)
+          const table = getTable({ tablesById, tableId })
           tableY +=
             (state.offsetRowsByTable.get(tableId) ?? 0) *
             tableGeometry.rowHeight
@@ -113,11 +113,18 @@ interface GetColumnWidthInput {
 function getColumnWidth({ column, tablesById }: GetColumnWidthInput) {
   return Math.max(
     0,
-    ...column.map((tableId) => getTableWidth(getTable(tablesById, tableId))),
+    ...column.map((tableId) =>
+      getTableWidth(getTable({ tablesById, tableId })),
+    ),
   )
 }
 
-function getTable(tablesById: Map<string, Table>, tableId: string) {
+interface GetTableInput {
+  tablesById: Map<string, Table>
+  tableId: string
+}
+
+function getTable({ tablesById, tableId }: GetTableInput) {
   const table = tablesById.get(tableId)
   if (table === undefined) throw new Error(`Unknown table ${tableId}`)
   return table

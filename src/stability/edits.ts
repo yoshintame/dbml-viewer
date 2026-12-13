@@ -14,7 +14,15 @@ export enum SchemaEdit {
   DeleteField = 'delete-field',
 }
 
-export function applySchemaEdit(schema: Schema, edit: SchemaEdit): Schema {
+interface ApplySchemaEditInput {
+  schema: Schema
+  edit: SchemaEdit
+}
+
+export function applySchemaEdit({
+  schema,
+  edit,
+}: ApplySchemaEditInput): Schema {
   return match(edit)
     .with(SchemaEdit.AddTable, () => addTable(schema))
     .with(SchemaEdit.AddRef, () => addRef(schema))
