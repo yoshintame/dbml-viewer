@@ -1,0 +1,201 @@
+// Sakila sample database (MySQL), schema only.
+// Source: https://dev.mysql.com/doc/index-other.html (sakila-db.tar.gz, sakila-schema.sql v1.5)
+// Copyright (c) 2006, 2026, Oracle and/or its affiliates. New BSD license (see README.md).
+// Converted to DBML; TableGroups added by domain; indexes, defaults and triggers omitted.
+
+Enum film_rating {
+  "G"
+  "PG"
+  "PG-13"
+  "R"
+  "NC-17"
+}
+
+Table actor {
+  actor_id    "smallint unsigned" [pk]
+  first_name  varchar(45) [not null]
+  last_name   varchar(45) [not null]
+  last_update timestamp [not null]
+}
+
+Table address {
+  address_id  "smallint unsigned" [pk]
+  address     varchar(50) [not null]
+  address2    varchar(50)
+  district    varchar(20) [not null]
+  city_id     "smallint unsigned" [not null]
+  postal_code varchar(10)
+  phone       varchar(20) [not null]
+  location    geometry [not null]
+  last_update timestamp [not null]
+}
+
+Table category {
+  category_id "tinyint unsigned" [pk]
+  name        varchar(25) [not null]
+  last_update timestamp [not null]
+}
+
+Table city {
+  city_id     "smallint unsigned" [pk]
+  city        varchar(50) [not null]
+  country_id  "smallint unsigned" [not null]
+  last_update timestamp [not null]
+}
+
+Table country {
+  country_id  "smallint unsigned" [pk]
+  country     varchar(50) [not null]
+  last_update timestamp [not null]
+}
+
+Table customer {
+  customer_id "smallint unsigned" [pk]
+  store_id    "tinyint unsigned" [not null]
+  first_name  varchar(45) [not null]
+  last_name   varchar(45) [not null]
+  email       varchar(50)
+  address_id  "smallint unsigned" [not null]
+  active      boolean [not null]
+  create_date datetime [not null]
+  last_update timestamp
+}
+
+Table film {
+  film_id              "smallint unsigned" [pk]
+  title                varchar(128) [not null]
+  description          text
+  release_year         year
+  language_id          "tinyint unsigned" [not null]
+  original_language_id "tinyint unsigned"
+  rental_duration      "tinyint unsigned" [not null]
+  rental_rate          decimal(4,2) [not null]
+  length               "smallint unsigned"
+  replacement_cost     decimal(5,2) [not null]
+  rating               film_rating
+  special_features     "set('Trailers','Commentaries','Deleted Scenes','Behind the Scenes')"
+  last_update          timestamp [not null]
+}
+
+Table film_actor {
+  actor_id    "smallint unsigned" [pk]
+  film_id     "smallint unsigned" [pk]
+  last_update timestamp [not null]
+}
+
+Table film_category {
+  film_id     "smallint unsigned" [pk]
+  category_id "tinyint unsigned" [pk]
+  last_update timestamp [not null]
+}
+
+Table film_text {
+  film_id     "smallint unsigned" [pk]
+  title       varchar(255) [not null]
+  description text
+}
+
+Table inventory {
+  inventory_id "mediumint unsigned" [pk]
+  film_id      "smallint unsigned" [not null]
+  store_id     "tinyint unsigned" [not null]
+  last_update  timestamp [not null]
+}
+
+Table language {
+  language_id "tinyint unsigned" [pk]
+  name        char(20) [not null]
+  last_update timestamp [not null]
+}
+
+Table payment {
+  payment_id   "smallint unsigned" [pk]
+  customer_id  "smallint unsigned" [not null]
+  staff_id     "tinyint unsigned" [not null]
+  rental_id    int
+  amount       decimal(5,2) [not null]
+  payment_date datetime [not null]
+  last_update  timestamp
+}
+
+Table rental {
+  rental_id    int [pk]
+  rental_date  datetime [not null]
+  inventory_id "mediumint unsigned" [not null]
+  customer_id  "smallint unsigned" [not null]
+  return_date  datetime
+  staff_id     "tinyint unsigned" [not null]
+  last_update  timestamp [not null]
+}
+
+Table staff {
+  staff_id    "tinyint unsigned" [pk]
+  first_name  varchar(45) [not null]
+  last_name   varchar(45) [not null]
+  address_id  "smallint unsigned" [not null]
+  picture     blob
+  email       varchar(50)
+  store_id    "tinyint unsigned" [not null]
+  active      boolean [not null]
+  username    varchar(16) [not null]
+  password    varchar(40)
+  last_update timestamp [not null]
+}
+
+Table store {
+  store_id         "tinyint unsigned" [pk]
+  manager_staff_id "tinyint unsigned" [not null, unique]
+  address_id       "smallint unsigned" [not null]
+  last_update      timestamp [not null]
+}
+
+Ref: address.city_id > city.city_id
+Ref: city.country_id > country.country_id
+Ref: customer.address_id > address.address_id
+Ref: customer.store_id > store.store_id
+Ref: film.language_id > language.language_id
+Ref: film.original_language_id > language.language_id
+Ref: film_actor.actor_id > actor.actor_id
+Ref: film_actor.film_id > film.film_id
+Ref: film_category.film_id > film.film_id
+Ref: film_category.category_id > category.category_id
+Ref: inventory.store_id > store.store_id
+Ref: inventory.film_id > film.film_id
+Ref: payment.rental_id > rental.rental_id
+Ref: payment.customer_id > customer.customer_id
+Ref: payment.staff_id > staff.staff_id
+Ref: rental.staff_id > staff.staff_id
+Ref: rental.inventory_id > inventory.inventory_id
+Ref: rental.customer_id > customer.customer_id
+Ref: staff.store_id > store.store_id
+Ref: staff.address_id > address.address_id
+Ref: store.manager_staff_id - staff.staff_id
+Ref: store.address_id > address.address_id
+
+TableGroup catalog {
+  film
+  film_text
+  film_actor
+  actor
+  film_category
+  category
+  language
+}
+
+TableGroup rental {
+  rental
+  payment
+  inventory
+  customer
+}
+
+TableGroup store {
+  store
+  staff
+}
+
+TableGroup geo {
+  address
+  city
+  country
+}

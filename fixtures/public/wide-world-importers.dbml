@@ -1,0 +1,554 @@
+// WideWorldImporters OLTP sample database (SQL Server), schema only.
+// Source: https://github.com/microsoft/sql-server-samples (samples/databases/wide-world-importers/wwi-ssdt/wwi-ssdt/<Schema>/Tables/*.sql)
+// Copyright (c) Microsoft Corporation. MIT license (see README.md).
+// Converted to DBML: schema prefixes removed (one TableGroup per original schema); *_Archive history tables,
+// sequences and views excluded; ValidFrom/ValidTo dropped; audit FKs LastEditedBy -> People.PersonID dropped
+// (LastEditedBy columns kept); computed column types inferred; indexes, defaults and checks omitted.
+
+Table Cities {
+  CityID                   int [pk]
+  CityName                 nvarchar(50) [not null]
+  StateProvinceID          int [not null]
+  Location                 geography
+  LatestRecordedPopulation bigint
+  LastEditedBy             int [not null]
+}
+
+Table Countries {
+  CountryID                int [pk]
+  CountryName              nvarchar(60) [not null, unique]
+  FormalName               nvarchar(60) [not null, unique]
+  IsoAlpha3Code            nvarchar(3)
+  IsoNumericCode           int
+  CountryType              nvarchar(20)
+  LatestRecordedPopulation bigint
+  Continent                nvarchar(30) [not null]
+  Region                   nvarchar(30) [not null]
+  Subregion                nvarchar(30) [not null]
+  Border                   geography
+  LastEditedBy             int [not null]
+}
+
+Table DeliveryMethods {
+  DeliveryMethodID   int [pk]
+  DeliveryMethodName nvarchar(50) [not null, unique]
+  LastEditedBy       int [not null]
+}
+
+Table Logs {
+  Message   nvarchar(4000) [not null]
+  Level     varchar(16) [not null]
+  EventTime datetime2(7) [not null]
+  LogEvent  nvarchar(max)
+}
+
+Table PaymentMethods {
+  PaymentMethodID   int [pk]
+  PaymentMethodName nvarchar(50) [not null, unique]
+  LastEditedBy      int [not null]
+}
+
+Table People {
+  PersonID                int [pk]
+  FullName                nvarchar(50) [not null]
+  PreferredName           nvarchar(50) [not null]
+  SearchName              nvarchar(101) [not null]
+  IsPermittedToLogon      bit [not null]
+  LogonName               nvarchar(256)
+  IsExternalLogonProvider bit [not null]
+  HashedPassword          varbinary(max)
+  IsSystemUser            bit [not null]
+  IsEmployee              bit [not null]
+  IsSalesperson           bit [not null]
+  UserPreferences         nvarchar(max)
+  PhoneNumber             nvarchar(20)
+  FaxNumber               nvarchar(20)
+  EmailAddress            nvarchar(256)
+  Photo                   varbinary(max)
+  CustomFields            nvarchar(max)
+  OtherLanguages          nvarchar(max)
+  LastEditedBy            int [not null]
+}
+
+Table StateProvinces {
+  StateProvinceID          int [pk]
+  StateProvinceCode        nvarchar(5) [not null]
+  StateProvinceName        nvarchar(50) [not null, unique]
+  CountryID                int [not null]
+  SalesTerritory           nvarchar(50) [not null]
+  Border                   geography
+  LatestRecordedPopulation bigint
+  LastEditedBy             int [not null]
+}
+
+Table SystemParameters {
+  SystemParameterID    int [pk]
+  DeliveryAddressLine1 nvarchar(60) [not null]
+  DeliveryAddressLine2 nvarchar(60)
+  DeliveryCityID       int [not null]
+  DeliveryPostalCode   nvarchar(10) [not null]
+  DeliveryLocation     geography [not null]
+  PostalAddressLine1   nvarchar(60) [not null]
+  PostalAddressLine2   nvarchar(60)
+  PostalCityID         int [not null]
+  PostalPostalCode     nvarchar(10) [not null]
+  ApplicationSettings  nvarchar(max) [not null]
+  LastEditedBy         int [not null]
+  LastEditedWhen       datetime2(7) [not null]
+}
+
+Table TransactionTypes {
+  TransactionTypeID   int [pk]
+  TransactionTypeName nvarchar(50) [not null, unique]
+  LastEditedBy        int [not null]
+}
+
+Table PurchaseOrderLines {
+  PurchaseOrderLineID       int [pk]
+  PurchaseOrderID           int [not null]
+  StockItemID               int [not null]
+  OrderedOuters             int [not null]
+  Description               nvarchar(100) [not null]
+  ReceivedOuters            int [not null]
+  PackageTypeID             int [not null]
+  ExpectedUnitPricePerOuter decimal(18,2)
+  LastReceiptDate           date
+  IsOrderLineFinalized      bit [not null]
+  LastEditedBy              int [not null]
+  LastEditedWhen            datetime2(7) [not null]
+}
+
+Table PurchaseOrders {
+  PurchaseOrderID      int [pk]
+  SupplierID           int [not null]
+  OrderDate            date [not null]
+  DeliveryMethodID     int [not null]
+  ContactPersonID      int [not null]
+  ExpectedDeliveryDate date
+  SupplierReference    nvarchar(20)
+  IsOrderFinalized     bit [not null]
+  Comments             nvarchar(max)
+  InternalComments     nvarchar(max)
+  LastEditedBy         int [not null]
+  LastEditedWhen       datetime2(7) [not null]
+}
+
+Table SupplierCategories {
+  SupplierCategoryID   int [pk]
+  SupplierCategoryName nvarchar(50) [not null, unique]
+  LastEditedBy         int [not null]
+}
+
+Table Suppliers {
+  SupplierID               int [pk]
+  SupplierName             nvarchar(100) [not null, unique]
+  SupplierCategoryID       int [not null]
+  PrimaryContactPersonID   int [not null]
+  AlternateContactPersonID int [not null]
+  DeliveryMethodID         int
+  DeliveryCityID           int [not null]
+  PostalCityID             int [not null]
+  SupplierReference        nvarchar(20)
+  BankAccountName          nvarchar(50)
+  BankAccountBranch        nvarchar(50)
+  BankAccountCode          nvarchar(20)
+  BankAccountNumber        nvarchar(20)
+  BankInternationalCode    nvarchar(20)
+  PaymentDays              int [not null]
+  InternalComments         nvarchar(max)
+  PhoneNumber              nvarchar(20) [not null]
+  FaxNumber                nvarchar(20) [not null]
+  WebsiteURL               nvarchar(256) [not null]
+  DeliveryAddressLine1     nvarchar(60) [not null]
+  DeliveryAddressLine2     nvarchar(60)
+  DeliveryPostalCode       nvarchar(10) [not null]
+  DeliveryLocation         geography
+  PostalAddressLine1       nvarchar(60) [not null]
+  PostalAddressLine2       nvarchar(60)
+  PostalPostalCode         nvarchar(10) [not null]
+  LastEditedBy             int [not null]
+}
+
+Table SupplierTransactions {
+  SupplierTransactionID int [pk]
+  SupplierID            int [not null]
+  TransactionTypeID     int [not null]
+  PurchaseOrderID       int
+  PaymentMethodID       int
+  SupplierInvoiceNumber nvarchar(20)
+  TransactionDate       date [not null]
+  AmountExcludingTax    decimal(18,2) [not null]
+  TaxAmount             decimal(18,2) [not null]
+  TransactionAmount     decimal(18,2) [not null]
+  OutstandingBalance    decimal(18,2) [not null]
+  FinalizationDate      date
+  IsFinalized           bit
+  LastEditedBy          int [not null]
+  LastEditedWhen        datetime2(7) [not null]
+}
+
+Table BuyingGroups {
+  BuyingGroupID   int [pk]
+  BuyingGroupName nvarchar(50) [not null, unique]
+  LastEditedBy    int [not null]
+}
+
+Table CustomerCategories {
+  CustomerCategoryID   int [pk]
+  CustomerCategoryName nvarchar(50) [not null, unique]
+  LastEditedBy         int [not null]
+}
+
+Table Customers {
+  CustomerID                 int [pk]
+  CustomerName               nvarchar(100) [not null, unique]
+  BillToCustomerID           int [not null]
+  CustomerCategoryID         int [not null]
+  BuyingGroupID              int
+  PrimaryContactPersonID     int [not null]
+  AlternateContactPersonID   int
+  DeliveryMethodID           int [not null]
+  DeliveryCityID             int [not null]
+  PostalCityID               int [not null]
+  CreditLimit                decimal(18,2)
+  AccountOpenedDate          date [not null]
+  StandardDiscountPercentage decimal(18,3) [not null]
+  IsStatementSent            bit [not null]
+  IsOnCreditHold             bit [not null]
+  PaymentDays                int [not null]
+  PhoneNumber                nvarchar(20) [not null]
+  FaxNumber                  nvarchar(20) [not null]
+  DeliveryRun                nvarchar(5)
+  RunPosition                nvarchar(5)
+  WebsiteURL                 nvarchar(256) [not null]
+  DeliveryAddressLine1       nvarchar(60) [not null]
+  DeliveryAddressLine2       nvarchar(60)
+  DeliveryPostalCode         nvarchar(10) [not null]
+  DeliveryLocation           geography
+  PostalAddressLine1         nvarchar(60) [not null]
+  PostalAddressLine2         nvarchar(60)
+  PostalPostalCode           nvarchar(10) [not null]
+  LastEditedBy               int [not null]
+}
+
+Table CustomerTransactions {
+  CustomerTransactionID int [pk]
+  CustomerID            int [not null]
+  TransactionTypeID     int [not null]
+  InvoiceID             int
+  PaymentMethodID       int
+  TransactionDate       date [not null]
+  AmountExcludingTax    decimal(18,2) [not null]
+  TaxAmount             decimal(18,2) [not null]
+  TransactionAmount     decimal(18,2) [not null]
+  OutstandingBalance    decimal(18,2) [not null]
+  FinalizationDate      date
+  IsFinalized           bit
+  LastEditedBy          int [not null]
+  LastEditedWhen        datetime2(7) [not null]
+}
+
+Table InvoiceLines {
+  InvoiceLineID  int [pk]
+  InvoiceID      int [not null]
+  StockItemID    int [not null]
+  Description    nvarchar(100) [not null]
+  PackageTypeID  int [not null]
+  Quantity       int [not null]
+  UnitPrice      decimal(18,2)
+  TaxRate        decimal(18,3) [not null]
+  TaxAmount      decimal(18,2) [not null]
+  LineProfit     decimal(18,2) [not null]
+  ExtendedPrice  decimal(18,2) [not null]
+  LastEditedBy   int [not null]
+  LastEditedWhen datetime2(7) [not null]
+}
+
+Table Invoices {
+  InvoiceID                   int [pk]
+  CustomerID                  int [not null]
+  BillToCustomerID            int [not null]
+  OrderID                     int
+  DeliveryMethodID            int [not null]
+  ContactPersonID             int [not null]
+  AccountsPersonID            int [not null]
+  SalespersonPersonID         int [not null]
+  PackedByPersonID            int [not null]
+  InvoiceDate                 date [not null]
+  CustomerPurchaseOrderNumber nvarchar(20)
+  IsCreditNote                bit [not null]
+  CreditNoteReason            nvarchar(max)
+  Comments                    nvarchar(max)
+  DeliveryInstructions        nvarchar(max)
+  InternalComments            nvarchar(max)
+  TotalDryItems               int [not null]
+  TotalChillerItems           int [not null]
+  DeliveryRun                 nvarchar(5)
+  RunPosition                 nvarchar(5)
+  ReturnedDeliveryData        nvarchar(max)
+  ConfirmedDeliveryTime       datetime2(7)
+  ConfirmedReceivedBy         nvarchar(4000)
+  LastEditedBy                int [not null]
+  LastEditedWhen              datetime2(7) [not null]
+}
+
+Table OrderLines {
+  OrderLineID          int [pk]
+  OrderID              int [not null]
+  StockItemID          int [not null]
+  Description          nvarchar(100) [not null]
+  PackageTypeID        int [not null]
+  Quantity             int [not null]
+  UnitPrice            decimal(18,2)
+  TaxRate              decimal(18,3) [not null]
+  PickedQuantity       int [not null]
+  PickingCompletedWhen datetime2(7)
+  LastEditedBy         int [not null]
+  LastEditedWhen       datetime2(7) [not null]
+}
+
+Table Orders {
+  OrderID                     int [pk]
+  CustomerID                  int [not null]
+  SalespersonPersonID         int [not null]
+  PickedByPersonID            int
+  ContactPersonID             int [not null]
+  BackorderOrderID            int
+  OrderDate                   date [not null]
+  ExpectedDeliveryDate        date [not null]
+  CustomerPurchaseOrderNumber nvarchar(20)
+  IsUndersupplyBackordered    bit [not null]
+  Comments                    nvarchar(max)
+  DeliveryInstructions        nvarchar(max)
+  InternalComments            nvarchar(max)
+  PickingCompletedWhen        datetime2(7)
+  LastEditedBy                int [not null]
+  LastEditedWhen              datetime2(7) [not null]
+}
+
+Table SpecialDeals {
+  SpecialDealID      int [pk]
+  StockItemID        int
+  CustomerID         int
+  BuyingGroupID      int
+  CustomerCategoryID int
+  StockGroupID       int
+  DealDescription    nvarchar(30) [not null]
+  StartDate          date [not null]
+  EndDate            date [not null]
+  DiscountAmount     decimal(18,2)
+  DiscountPercentage decimal(18,3)
+  UnitPrice          decimal(18,2)
+  LastEditedBy       int [not null]
+  LastEditedWhen     datetime2(7) [not null]
+}
+
+Table ColdRoomTemperatures {
+  ColdRoomTemperatureID bigint [pk]
+  ColdRoomSensorNumber  int [not null]
+  RecordedWhen          datetime2(7) [not null]
+  Temperature           decimal(10,2) [not null]
+}
+
+Table Colors {
+  ColorID      int [pk]
+  ColorName    nvarchar(20) [not null, unique]
+  LastEditedBy int [not null]
+}
+
+Table PackageTypes {
+  PackageTypeID   int [pk]
+  PackageTypeName nvarchar(50) [not null, unique]
+  LastEditedBy    int [not null]
+}
+
+Table StockGroups {
+  StockGroupID   int [pk]
+  StockGroupName nvarchar(50) [not null, unique]
+  LastEditedBy   int [not null]
+}
+
+Table StockItemHoldings {
+  StockItemID           int [pk]
+  QuantityOnHand        int [not null]
+  BinLocation           nvarchar(20) [not null]
+  LastStocktakeQuantity int [not null]
+  LastCostPrice         decimal(18,2) [not null]
+  ReorderLevel          int [not null]
+  TargetStockLevel      int [not null]
+  LastEditedBy          int [not null]
+  LastEditedWhen        datetime2(7) [not null]
+}
+
+Table StockItems {
+  StockItemID            int [pk]
+  StockItemName          nvarchar(100) [not null, unique]
+  SupplierID             int [not null]
+  ColorID                int
+  UnitPackageID          int [not null]
+  OuterPackageID         int [not null]
+  Brand                  nvarchar(50)
+  Size                   nvarchar(20)
+  LeadTimeDays           int [not null]
+  QuantityPerOuter       int [not null]
+  IsChillerStock         bit [not null]
+  Barcode                nvarchar(50)
+  TaxRate                decimal(18,3) [not null]
+  UnitPrice              decimal(18,2) [not null]
+  RecommendedRetailPrice decimal(18,2)
+  TypicalWeightPerUnit   decimal(18,3) [not null]
+  MarketingComments      nvarchar(max)
+  InternalComments       nvarchar(max)
+  Photo                  varbinary(max)
+  CustomFields           nvarchar(max)
+  Tags                   nvarchar(max)
+  SearchDetails          nvarchar(max)
+  LastEditedBy           int [not null]
+}
+
+Table StockItemStockGroups {
+  StockItemStockGroupID int [pk]
+  StockItemID           int [not null]
+  StockGroupID          int [not null]
+  LastEditedBy          int [not null]
+  LastEditedWhen        datetime2(7) [not null]
+}
+
+Table StockItemTransactions {
+  StockItemTransactionID  int [pk]
+  StockItemID             int [not null]
+  TransactionTypeID       int [not null]
+  CustomerID              int
+  InvoiceID               int
+  SupplierID              int
+  PurchaseOrderID         int
+  TransactionOccurredWhen datetime2(7) [not null]
+  Quantity                decimal(18,3) [not null]
+  LastEditedBy            int [not null]
+  LastEditedWhen          datetime2(7) [not null]
+}
+
+Table VehicleTemperatures {
+  VehicleTemperatureID bigint [pk]
+  VehicleRegistration  nvarchar(20) [not null]
+  ChillerSensorNumber  int [not null]
+  RecordedWhen         datetime2(7) [not null]
+  Temperature          decimal(10,2) [not null]
+  FullSensorData       nvarchar(1000)
+  IsCompressed         bit [not null]
+  CompressedSensorData varbinary(max)
+}
+
+Ref: Cities.StateProvinceID > StateProvinces.StateProvinceID
+Ref: StateProvinces.CountryID > Countries.CountryID
+Ref: SystemParameters.DeliveryCityID > Cities.CityID
+Ref: SystemParameters.PostalCityID > Cities.CityID
+Ref: PurchaseOrderLines.PackageTypeID > PackageTypes.PackageTypeID
+Ref: PurchaseOrderLines.PurchaseOrderID > PurchaseOrders.PurchaseOrderID
+Ref: PurchaseOrderLines.StockItemID > StockItems.StockItemID
+Ref: PurchaseOrders.ContactPersonID > People.PersonID
+Ref: PurchaseOrders.DeliveryMethodID > DeliveryMethods.DeliveryMethodID
+Ref: PurchaseOrders.SupplierID > Suppliers.SupplierID
+Ref: Suppliers.AlternateContactPersonID > People.PersonID
+Ref: Suppliers.DeliveryCityID > Cities.CityID
+Ref: Suppliers.DeliveryMethodID > DeliveryMethods.DeliveryMethodID
+Ref: Suppliers.PostalCityID > Cities.CityID
+Ref: Suppliers.PrimaryContactPersonID > People.PersonID
+Ref: Suppliers.SupplierCategoryID > SupplierCategories.SupplierCategoryID
+Ref: SupplierTransactions.PaymentMethodID > PaymentMethods.PaymentMethodID
+Ref: SupplierTransactions.PurchaseOrderID > PurchaseOrders.PurchaseOrderID
+Ref: SupplierTransactions.SupplierID > Suppliers.SupplierID
+Ref: SupplierTransactions.TransactionTypeID > TransactionTypes.TransactionTypeID
+Ref: Customers.AlternateContactPersonID > People.PersonID
+Ref: Customers.BillToCustomerID > Customers.CustomerID
+Ref: Customers.BuyingGroupID > BuyingGroups.BuyingGroupID
+Ref: Customers.CustomerCategoryID > CustomerCategories.CustomerCategoryID
+Ref: Customers.DeliveryCityID > Cities.CityID
+Ref: Customers.DeliveryMethodID > DeliveryMethods.DeliveryMethodID
+Ref: Customers.PostalCityID > Cities.CityID
+Ref: Customers.PrimaryContactPersonID > People.PersonID
+Ref: CustomerTransactions.CustomerID > Customers.CustomerID
+Ref: CustomerTransactions.InvoiceID > Invoices.InvoiceID
+Ref: CustomerTransactions.PaymentMethodID > PaymentMethods.PaymentMethodID
+Ref: CustomerTransactions.TransactionTypeID > TransactionTypes.TransactionTypeID
+Ref: InvoiceLines.InvoiceID > Invoices.InvoiceID
+Ref: InvoiceLines.PackageTypeID > PackageTypes.PackageTypeID
+Ref: InvoiceLines.StockItemID > StockItems.StockItemID
+Ref: Invoices.AccountsPersonID > People.PersonID
+Ref: Invoices.BillToCustomerID > Customers.CustomerID
+Ref: Invoices.ContactPersonID > People.PersonID
+Ref: Invoices.CustomerID > Customers.CustomerID
+Ref: Invoices.DeliveryMethodID > DeliveryMethods.DeliveryMethodID
+Ref: Invoices.OrderID > Orders.OrderID
+Ref: Invoices.PackedByPersonID > People.PersonID
+Ref: Invoices.SalespersonPersonID > People.PersonID
+Ref: OrderLines.OrderID > Orders.OrderID
+Ref: OrderLines.PackageTypeID > PackageTypes.PackageTypeID
+Ref: OrderLines.StockItemID > StockItems.StockItemID
+Ref: Orders.BackorderOrderID > Orders.OrderID
+Ref: Orders.ContactPersonID > People.PersonID
+Ref: Orders.CustomerID > Customers.CustomerID
+Ref: Orders.PickedByPersonID > People.PersonID
+Ref: Orders.SalespersonPersonID > People.PersonID
+Ref: SpecialDeals.BuyingGroupID > BuyingGroups.BuyingGroupID
+Ref: SpecialDeals.CustomerCategoryID > CustomerCategories.CustomerCategoryID
+Ref: SpecialDeals.CustomerID > Customers.CustomerID
+Ref: SpecialDeals.StockGroupID > StockGroups.StockGroupID
+Ref: SpecialDeals.StockItemID > StockItems.StockItemID
+Ref: StockItemHoldings.StockItemID - StockItems.StockItemID
+Ref: StockItems.ColorID > Colors.ColorID
+Ref: StockItems.OuterPackageID > PackageTypes.PackageTypeID
+Ref: StockItems.SupplierID > Suppliers.SupplierID
+Ref: StockItems.UnitPackageID > PackageTypes.PackageTypeID
+Ref: StockItemStockGroups.StockGroupID > StockGroups.StockGroupID
+Ref: StockItemStockGroups.StockItemID > StockItems.StockItemID
+Ref: StockItemTransactions.CustomerID > Customers.CustomerID
+Ref: StockItemTransactions.InvoiceID > Invoices.InvoiceID
+Ref: StockItemTransactions.PurchaseOrderID > PurchaseOrders.PurchaseOrderID
+Ref: StockItemTransactions.StockItemID > StockItems.StockItemID
+Ref: StockItemTransactions.SupplierID > Suppliers.SupplierID
+Ref: StockItemTransactions.TransactionTypeID > TransactionTypes.TransactionTypeID
+
+TableGroup application {
+  Cities
+  Countries
+  DeliveryMethods
+  Logs
+  PaymentMethods
+  People
+  StateProvinces
+  SystemParameters
+  TransactionTypes
+}
+
+TableGroup purchasing {
+  PurchaseOrderLines
+  PurchaseOrders
+  SupplierCategories
+  Suppliers
+  SupplierTransactions
+}
+
+TableGroup sales {
+  BuyingGroups
+  CustomerCategories
+  Customers
+  CustomerTransactions
+  InvoiceLines
+  Invoices
+  OrderLines
+  Orders
+  SpecialDeals
+}
+
+TableGroup warehouse {
+  ColdRoomTemperatures
+  Colors
+  PackageTypes
+  StockGroups
+  StockItemHoldings
+  StockItems
+  StockItemStockGroups
+  StockItemTransactions
+  VehicleTemperatures
+}

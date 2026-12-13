@@ -1,0 +1,113 @@
+// Chinook sample database, schema only (no TableGroups on purpose).
+// Source: https://github.com/lerocha/chinook-database (ChinookDatabase/DataSources/Chinook_MySql.sql, v1.4.5)
+// Copyright (c) 2008-2024 Luis Rocha. MIT license (see README.md).
+// Converted to DBML; data and indexes omitted.
+
+Table Album {
+  AlbumId  int [pk]
+  Title    nvarchar(160) [not null]
+  ArtistId int [not null]
+}
+
+Table Artist {
+  ArtistId int [pk]
+  Name     nvarchar(120)
+}
+
+Table Customer {
+  CustomerId   int [pk]
+  FirstName    nvarchar(40) [not null]
+  LastName     nvarchar(20) [not null]
+  Company      nvarchar(80)
+  Address      nvarchar(70)
+  City         nvarchar(40)
+  State        nvarchar(40)
+  Country      nvarchar(40)
+  PostalCode   nvarchar(10)
+  Phone        nvarchar(24)
+  Fax          nvarchar(24)
+  Email        nvarchar(60) [not null]
+  SupportRepId int
+}
+
+Table Employee {
+  EmployeeId int [pk]
+  LastName   nvarchar(20) [not null]
+  FirstName  nvarchar(20) [not null]
+  Title      nvarchar(30)
+  ReportsTo  int
+  BirthDate  datetime
+  HireDate   datetime
+  Address    nvarchar(70)
+  City       nvarchar(40)
+  State      nvarchar(40)
+  Country    nvarchar(40)
+  PostalCode nvarchar(10)
+  Phone      nvarchar(24)
+  Fax        nvarchar(24)
+  Email      nvarchar(60)
+}
+
+Table Genre {
+  GenreId int [pk]
+  Name    nvarchar(120)
+}
+
+Table Invoice {
+  InvoiceId         int [pk]
+  CustomerId        int [not null]
+  InvoiceDate       datetime [not null]
+  BillingAddress    nvarchar(70)
+  BillingCity       nvarchar(40)
+  BillingState      nvarchar(40)
+  BillingCountry    nvarchar(40)
+  BillingPostalCode nvarchar(10)
+  Total             numeric(10,2) [not null]
+}
+
+Table InvoiceLine {
+  InvoiceLineId int [pk]
+  InvoiceId     int [not null]
+  TrackId       int [not null]
+  UnitPrice     numeric(10,2) [not null]
+  Quantity      int [not null]
+}
+
+Table MediaType {
+  MediaTypeId int [pk]
+  Name        nvarchar(120)
+}
+
+Table Playlist {
+  PlaylistId int [pk]
+  Name       nvarchar(120)
+}
+
+Table PlaylistTrack {
+  PlaylistId int [pk]
+  TrackId    int [pk]
+}
+
+Table Track {
+  TrackId      int [pk]
+  Name         nvarchar(200) [not null]
+  AlbumId      int
+  MediaTypeId  int [not null]
+  GenreId      int
+  Composer     nvarchar(220)
+  Milliseconds int [not null]
+  Bytes        int
+  UnitPrice    numeric(10,2) [not null]
+}
+
+Ref: Album.ArtistId > Artist.ArtistId
+Ref: Customer.SupportRepId > Employee.EmployeeId
+Ref: Employee.ReportsTo > Employee.EmployeeId
+Ref: Invoice.CustomerId > Customer.CustomerId
+Ref: InvoiceLine.InvoiceId > Invoice.InvoiceId
+Ref: InvoiceLine.TrackId > Track.TrackId
+Ref: PlaylistTrack.PlaylistId > Playlist.PlaylistId
+Ref: PlaylistTrack.TrackId > Track.TrackId
+Ref: Track.AlbumId > Album.AlbumId
+Ref: Track.GenreId > Genre.GenreId
+Ref: Track.MediaTypeId > MediaType.MediaTypeId

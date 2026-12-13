@@ -1,0 +1,167 @@
+// Northwind sample database (SQL Server), schema only.
+// Source: https://github.com/microsoft/sql-server-samples (samples/databases/northwind-pubs/instnwnd.sql)
+// Copyright (c) Microsoft Corporation. MIT license (see README.md).
+// Converted to DBML; TableGroups added by domain; indexes, defaults, checks, views and procedures omitted.
+
+Table Employees {
+  EmployeeID      int [pk]
+  LastName        nvarchar(20) [not null]
+  FirstName       nvarchar(10) [not null]
+  Title           nvarchar(30)
+  TitleOfCourtesy nvarchar(25)
+  BirthDate       datetime
+  HireDate        datetime
+  Address         nvarchar(60)
+  City            nvarchar(15)
+  Region          nvarchar(15)
+  PostalCode      nvarchar(10)
+  Country         nvarchar(15)
+  HomePhone       nvarchar(24)
+  Extension       nvarchar(4)
+  Photo           image
+  Notes           ntext
+  ReportsTo       int
+  PhotoPath       nvarchar(255)
+}
+
+Table Categories {
+  CategoryID   int [pk]
+  CategoryName nvarchar(15) [not null]
+  Description  ntext
+  Picture      image
+}
+
+Table Customers {
+  CustomerID   nchar(5) [pk]
+  CompanyName  nvarchar(40) [not null]
+  ContactName  nvarchar(30)
+  ContactTitle nvarchar(30)
+  Address      nvarchar(60)
+  City         nvarchar(15)
+  Region       nvarchar(15)
+  PostalCode   nvarchar(10)
+  Country      nvarchar(15)
+  Phone        nvarchar(24)
+  Fax          nvarchar(24)
+}
+
+Table Shippers {
+  ShipperID   int [pk]
+  CompanyName nvarchar(40) [not null]
+  Phone       nvarchar(24)
+}
+
+Table Suppliers {
+  SupplierID   int [pk]
+  CompanyName  nvarchar(40) [not null]
+  ContactName  nvarchar(30)
+  ContactTitle nvarchar(30)
+  Address      nvarchar(60)
+  City         nvarchar(15)
+  Region       nvarchar(15)
+  PostalCode   nvarchar(10)
+  Country      nvarchar(15)
+  Phone        nvarchar(24)
+  Fax          nvarchar(24)
+  HomePage     ntext
+}
+
+Table Orders {
+  OrderID        int [pk]
+  CustomerID     nchar(5)
+  EmployeeID     int
+  OrderDate      datetime
+  RequiredDate   datetime
+  ShippedDate    datetime
+  ShipVia        int
+  Freight        money
+  ShipName       nvarchar(40)
+  ShipAddress    nvarchar(60)
+  ShipCity       nvarchar(15)
+  ShipRegion     nvarchar(15)
+  ShipPostalCode nvarchar(10)
+  ShipCountry    nvarchar(15)
+}
+
+Table Products {
+  ProductID       int [pk]
+  ProductName     nvarchar(40) [not null]
+  SupplierID      int
+  CategoryID      int
+  QuantityPerUnit nvarchar(20)
+  UnitPrice       money
+  UnitsInStock    smallint
+  UnitsOnOrder    smallint
+  ReorderLevel    smallint
+  Discontinued    bit [not null]
+}
+
+Table "Order Details" {
+  OrderID   int [pk]
+  ProductID int [pk]
+  UnitPrice money [not null]
+  Quantity  smallint [not null]
+  Discount  real [not null]
+}
+
+Table CustomerCustomerDemo {
+  CustomerID     nchar(5) [pk]
+  CustomerTypeID nchar(10) [pk]
+}
+
+Table CustomerDemographics {
+  CustomerTypeID nchar(10) [pk]
+  CustomerDesc   ntext
+}
+
+Table Region {
+  RegionID          int [pk]
+  RegionDescription nchar(50) [not null]
+}
+
+Table Territories {
+  TerritoryID          nvarchar(20) [pk]
+  TerritoryDescription nchar(50) [not null]
+  RegionID             int [not null]
+}
+
+Table EmployeeTerritories {
+  EmployeeID  int [pk]
+  TerritoryID nvarchar(20) [pk]
+}
+
+Ref: Employees.ReportsTo > Employees.EmployeeID
+Ref: Orders.CustomerID > Customers.CustomerID
+Ref: Orders.EmployeeID > Employees.EmployeeID
+Ref: Orders.ShipVia > Shippers.ShipperID
+Ref: Products.CategoryID > Categories.CategoryID
+Ref: Products.SupplierID > Suppliers.SupplierID
+Ref: "Order Details".OrderID > Orders.OrderID
+Ref: "Order Details".ProductID > Products.ProductID
+Ref: CustomerCustomerDemo.CustomerTypeID > CustomerDemographics.CustomerTypeID
+Ref: CustomerCustomerDemo.CustomerID > Customers.CustomerID
+Ref: Territories.RegionID > Region.RegionID
+Ref: EmployeeTerritories.EmployeeID > Employees.EmployeeID
+Ref: EmployeeTerritories.TerritoryID > Territories.TerritoryID
+
+TableGroup sales {
+  Orders
+  "Order Details"
+  Customers
+  CustomerCustomerDemo
+  CustomerDemographics
+  Shippers
+}
+
+TableGroup catalog {
+  Products
+  Categories
+  Suppliers
+}
+
+TableGroup hr {
+  Employees
+  EmployeeTerritories
+  Territories
+  Region
+}
