@@ -15,4 +15,5 @@ export const optimizerConfig = {
   seedCount: 5,
   parallelSeeds: true,
   autoClusters: true,
+  maxRefinePasses: 3,
 }

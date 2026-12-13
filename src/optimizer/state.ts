@@ -37,6 +37,8 @@ export interface ColumnsState extends BlockLevel {
   offsetRowsByTable: Map<string, number>
 }
 
+export const maxOffsetRows = 24
+
 export const columnSpacing = {
   columnGap: 100,
   macroColumnGap: 120,

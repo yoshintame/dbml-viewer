@@ -17,10 +17,9 @@ import {
   getFrameInsets,
   innerSpacing,
   type LevelSpacing,
+  maxOffsetRows,
   rootSpacing,
 } from './state'
-
-const maxDerivedOffsetRows = 24
 
 interface PlacedTable {
   id: string
@@ -207,7 +206,7 @@ function clusterIntoColumns(members: PlacedTable[]) {
 
 function toOffsetRows(distance: number) {
   return Math.min(
-    maxDerivedOffsetRows,
+    maxOffsetRows,
     Math.max(0, Math.round(distance / tableGeometry.rowHeight)),
   )
 }

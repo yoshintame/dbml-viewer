@@ -7,7 +7,8 @@ import type { Cluster, Schema } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
 import { getOptimizeMode } from './mode'
-import { runSeedJobs } from './pool'
+import { evaluateStates, runSeedJobs } from './pool'
+import { refine } from './refine'
 import type { CandidateScore, SeedResult } from './search'
 
 export interface SeedSummary {
@@ -24,6 +25,14 @@ export interface OptimizerStats {
   candidateScores: CandidateScore[]
   seeds: SeedSummary[]
   bestSeed: number
+  refine: RefineSummary
+}
+
+export interface RefineSummary {
+  passes: number
+  evaluations: number
+  ms: number
+  gain: number
 }
 
 export interface OptimizeResult extends EvaluatedLayout {
@@ -80,8 +89,25 @@ export async function optimizeLayout({
     parallel: seeds.length > 1 ? parallel : false,
   })
   const winner = pickWinner(results)
-  const { best } = winner
-  const routingMs = results.flatMap((result) => result.routingMs)
+  const refinedAt = performance.now()
+  const refined = await refine({
+    schema,
+    start: winner.best,
+    evaluateStates: (states) =>
+      evaluateStates({
+        schema,
+        previous: mode.previous,
+        states,
+        avoid,
+        parallel,
+      }),
+  })
+  const refineMs = performance.now() - refinedAt
+  const { best } = refined
+  const routingMs = [
+    ...results.flatMap((result) => result.routingMs),
+    ...refined.routingMs,
+  ]
 
   return {
     clusters: schema.clusters,
@@ -107,6 +133,12 @@ export async function optimizeLayout({
         score: result.best.total,
       })),
       bestSeed: winner.seed,
+      refine: {
+        passes: refined.passes,
+        evaluations: refined.routingMs.length,
+        ms: refineMs,
+        gain: winner.best.total - best.total,
+      },
     },
   }
 }

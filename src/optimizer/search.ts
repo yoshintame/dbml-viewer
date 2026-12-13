@@ -6,11 +6,14 @@ import type { Schema } from '#src/schema/index'
 
 import { getDisplacementPenalty, type StartState } from './mode'
 import {
+  evaluateFull,
+  type EvaluationContext,
   type FullCandidate,
   pickBestByFullScore,
   polish,
   runAnnealing,
 } from './phases'
+import type { ColumnsState } from './state'
 
 export interface SeedJob {
   schema: Schema
@@ -35,6 +38,26 @@ export interface SeedResult {
   candidateScores: CandidateScore[]
 }
 
+interface CreateEvaluationContextInput {
+  schema: Schema
+  avoid: Avoid
+  previous: Positions | undefined
+}
+
+export function createEvaluationContext({
+  schema,
+  avoid,
+  previous,
+}: CreateEvaluationContextInput): EvaluationContext {
+  return {
+    schema,
+    tablesById: new Map(schema.tables.map((table) => [table.id, table])),
+    route: createLibavoidRouter(avoid),
+    penalty: (positions: Positions) =>
+      getDisplacementPenalty({ previous, next: positions }),
+  }
+}
+
 interface RunSeedJobInput {
   job: SeedJob
   avoid: Avoid
@@ -42,13 +65,7 @@ interface RunSeedJobInput {
 
 export function runSeedJob({ job, avoid }: RunSeedJobInput): SeedResult {
   const { schema, starts, iterations, temperatureScale, previous, seed } = job
-  const context = {
-    schema,
-    tablesById: new Map(schema.tables.map((table) => [table.id, table])),
-    route: createLibavoidRouter(avoid),
-    penalty: (positions: Positions) =>
-      getDisplacementPenalty({ previous, next: positions }),
-  }
+  const context = createEvaluationContext({ schema, avoid, previous })
 
   const annealing = runAnnealing({
     context,
@@ -77,4 +94,27 @@ export function runSeedJob({ job, avoid }: RunSeedJobInput): SeedResult {
       full: result.total,
     })),
   }
+}
+
+export interface EvaluateStatesJob {
+  schema: Schema
+  previous: Positions | undefined
+  states: ColumnsState[]
+}
+
+interface EvaluateStatesJobInput {
+  job: EvaluateStatesJob
+  avoid: Avoid
+}
+
+export function evaluateStatesJob({
+  job,
+  avoid,
+}: EvaluateStatesJobInput): FullCandidate[] {
+  const context = createEvaluationContext({
+    schema: job.schema,
+    avoid,
+    previous: job.previous,
+  })
+  return job.states.map((state) => evaluateFull({ context, state }))
 }

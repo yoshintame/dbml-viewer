@@ -18,7 +18,7 @@ import {
   realizeState,
 } from './state'
 
-interface EvaluationContext {
+export interface EvaluationContext {
   schema: Schema
   tablesById: Map<string, Table>
   route: RouteLayout
@@ -181,7 +181,10 @@ function evaluateCheap({ context, state }: EvaluateStateInput) {
   return score.total + context.penalty(positions)
 }
 
-function evaluateFull({ context, state }: EvaluateStateInput): FullCandidate {
+export function evaluateFull({
+  context,
+  state,
+}: EvaluateStateInput): FullCandidate {
   const positions = realizeState({ state, tablesById: context.tablesById })
   const evaluation = evaluateLayout({
     schema: context.schema,
