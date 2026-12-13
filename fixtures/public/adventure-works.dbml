@@ -1,0 +1,879 @@
+// AdventureWorks OLTP sample database (SQL Server), schema only.
+// Source: https://github.com/microsoft/sql-server-samples (samples/databases/adventure-works/oltp-install-script/instawdb.sql)
+// Copyright (c) Microsoft Corporation. MIT license (see README.md).
+// Converted to DBML: schema prefixes removed (one TableGroup per original schema, dbo tables ungrouped);
+// user-defined types resolved to base types; computed column types inferred; composite FKs reduced to
+// their first column; indexes, defaults, checks, views and XML schema collections omitted.
+
+Table Address {
+  AddressID       int [pk]
+  AddressLine1    nvarchar(60) [not null]
+  AddressLine2    nvarchar(60)
+  City            nvarchar(30) [not null]
+  StateProvinceID int [not null]
+  PostalCode      nvarchar(15) [not null]
+  SpatialLocation geography
+  rowguid         uniqueidentifier [not null, unique]
+  ModifiedDate    datetime [not null]
+}
+
+Table AddressType {
+  AddressTypeID int [pk]
+  Name          nvarchar(50) [not null, unique]
+  rowguid       uniqueidentifier [not null, unique]
+  ModifiedDate  datetime [not null]
+}
+
+Table BusinessEntity {
+  BusinessEntityID int [pk]
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table BusinessEntityAddress {
+  BusinessEntityID int [pk]
+  AddressID        int [pk]
+  AddressTypeID    int [pk]
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table BusinessEntityContact {
+  BusinessEntityID int [pk]
+  PersonID         int [pk]
+  ContactTypeID    int [pk]
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table ContactType {
+  ContactTypeID int [pk]
+  Name          nvarchar(50) [not null, unique]
+  ModifiedDate  datetime [not null]
+}
+
+Table CountryRegion {
+  CountryRegionCode nvarchar(3) [pk]
+  Name              nvarchar(50) [not null, unique]
+  ModifiedDate      datetime [not null]
+}
+
+Table EmailAddress {
+  BusinessEntityID int [pk]
+  EmailAddressID   int [pk]
+  EmailAddress     nvarchar(50)
+  rowguid          uniqueidentifier [not null]
+  ModifiedDate     datetime [not null]
+}
+
+Table Password {
+  BusinessEntityID int [pk]
+  PasswordHash     varchar(128) [not null]
+  PasswordSalt     varchar(10) [not null]
+  rowguid          uniqueidentifier [not null]
+  ModifiedDate     datetime [not null]
+}
+
+Table Person {
+  BusinessEntityID      int [pk]
+  PersonType            nchar(2) [not null]
+  NameStyle             bit [not null]
+  Title                 nvarchar(8)
+  FirstName             nvarchar(50) [not null]
+  MiddleName            nvarchar(50)
+  LastName              nvarchar(50) [not null]
+  Suffix                nvarchar(10)
+  EmailPromotion        int [not null]
+  AdditionalContactInfo xml
+  Demographics          xml
+  rowguid               uniqueidentifier [not null, unique]
+  ModifiedDate          datetime [not null]
+}
+
+Table PersonPhone {
+  BusinessEntityID  int [pk]
+  PhoneNumber       nvarchar(25) [pk]
+  PhoneNumberTypeID int [pk]
+  ModifiedDate      datetime [not null]
+}
+
+Table PhoneNumberType {
+  PhoneNumberTypeID int [pk]
+  Name              nvarchar(50) [not null]
+  ModifiedDate      datetime [not null]
+}
+
+Table StateProvince {
+  StateProvinceID         int [pk]
+  StateProvinceCode       nchar(3) [not null]
+  CountryRegionCode       nvarchar(3) [not null]
+  IsOnlyStateProvinceFlag bit [not null]
+  Name                    nvarchar(50) [not null, unique]
+  TerritoryID             int [not null]
+  rowguid                 uniqueidentifier [not null, unique]
+  ModifiedDate            datetime [not null]
+}
+
+Table Department {
+  DepartmentID smallint [pk]
+  Name         nvarchar(50) [not null, unique]
+  GroupName    nvarchar(50) [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table Employee {
+  BusinessEntityID  int [pk]
+  NationalIDNumber  nvarchar(15) [not null, unique]
+  LoginID           nvarchar(256) [not null, unique]
+  OrganizationNode  hierarchyid
+  OrganizationLevel smallint
+  JobTitle          nvarchar(50) [not null]
+  BirthDate         date [not null]
+  MaritalStatus     nchar(1) [not null]
+  Gender            nchar(1) [not null]
+  HireDate          date [not null]
+  SalariedFlag      bit [not null]
+  VacationHours     smallint [not null]
+  SickLeaveHours    smallint [not null]
+  CurrentFlag       bit [not null]
+  rowguid           uniqueidentifier [not null, unique]
+  ModifiedDate      datetime [not null]
+}
+
+Table EmployeeDepartmentHistory {
+  BusinessEntityID int [pk]
+  DepartmentID     smallint [pk]
+  ShiftID          tinyint [pk]
+  StartDate        date [pk]
+  EndDate          date
+  ModifiedDate     datetime [not null]
+}
+
+Table EmployeePayHistory {
+  BusinessEntityID int [pk]
+  RateChangeDate   datetime [pk]
+  Rate             money [not null]
+  PayFrequency     tinyint [not null]
+  ModifiedDate     datetime [not null]
+}
+
+Table JobCandidate {
+  JobCandidateID   int [pk]
+  BusinessEntityID int
+  Resume           xml
+  ModifiedDate     datetime [not null]
+}
+
+Table Shift {
+  ShiftID      tinyint [pk]
+  Name         nvarchar(50) [not null, unique]
+  StartTime    time [not null]
+  EndTime      time [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table BillOfMaterials {
+  BillOfMaterialsID int [pk]
+  ProductAssemblyID int
+  ComponentID       int [not null]
+  StartDate         datetime [not null]
+  EndDate           datetime
+  UnitMeasureCode   nchar(3) [not null]
+  BOMLevel          smallint [not null]
+  PerAssemblyQty    decimal(8,2) [not null]
+  ModifiedDate      datetime [not null]
+}
+
+Table Culture {
+  CultureID    nchar(6) [pk]
+  Name         nvarchar(50) [not null, unique]
+  ModifiedDate datetime [not null]
+}
+
+Table Document {
+  DocumentNode    hierarchyid [pk]
+  DocumentLevel   smallint
+  Title           nvarchar(50) [not null]
+  Owner           int [not null]
+  FolderFlag      bit [not null]
+  FileName        nvarchar(400) [not null]
+  FileExtension   nvarchar(8) [not null]
+  Revision        nchar(5) [not null]
+  ChangeNumber    int [not null]
+  Status          tinyint [not null]
+  DocumentSummary nvarchar(max)
+  Document        varbinary(max)
+  rowguid         uniqueidentifier [not null, unique]
+  ModifiedDate    datetime [not null]
+}
+
+Table Illustration {
+  IllustrationID int [pk]
+  Diagram        xml
+  ModifiedDate   datetime [not null]
+}
+
+Table Location {
+  LocationID   smallint [pk]
+  Name         nvarchar(50) [not null, unique]
+  CostRate     smallmoney [not null]
+  Availability decimal(8,2) [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table Product {
+  ProductID             int [pk]
+  Name                  nvarchar(50) [not null, unique]
+  ProductNumber         nvarchar(25) [not null, unique]
+  MakeFlag              bit [not null]
+  FinishedGoodsFlag     bit [not null]
+  Color                 nvarchar(15)
+  SafetyStockLevel      smallint [not null]
+  ReorderPoint          smallint [not null]
+  StandardCost          money [not null]
+  ListPrice             money [not null]
+  Size                  nvarchar(5)
+  SizeUnitMeasureCode   nchar(3)
+  WeightUnitMeasureCode nchar(3)
+  Weight                decimal(8,2)
+  DaysToManufacture     int [not null]
+  ProductLine           nchar(2)
+  Class                 nchar(2)
+  Style                 nchar(2)
+  ProductSubcategoryID  int
+  ProductModelID        int
+  SellStartDate         datetime [not null]
+  SellEndDate           datetime
+  DiscontinuedDate      datetime
+  rowguid               uniqueidentifier [not null, unique]
+  ModifiedDate          datetime [not null]
+}
+
+Table ProductCategory {
+  ProductCategoryID int [pk]
+  Name              nvarchar(50) [not null, unique]
+  rowguid           uniqueidentifier [not null, unique]
+  ModifiedDate      datetime [not null]
+}
+
+Table ProductCostHistory {
+  ProductID    int [pk]
+  StartDate    datetime [pk]
+  EndDate      datetime
+  StandardCost money [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table ProductDescription {
+  ProductDescriptionID int [pk]
+  Description          nvarchar(400) [not null]
+  rowguid              uniqueidentifier [not null, unique]
+  ModifiedDate         datetime [not null]
+}
+
+Table ProductDocument {
+  ProductID    int [pk]
+  DocumentNode hierarchyid [pk]
+  ModifiedDate datetime [not null]
+}
+
+Table ProductInventory {
+  ProductID    int [pk]
+  LocationID   smallint [pk]
+  Shelf        nvarchar(10) [not null]
+  Bin          tinyint [not null]
+  Quantity     smallint [not null]
+  rowguid      uniqueidentifier [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table ProductListPriceHistory {
+  ProductID    int [pk]
+  StartDate    datetime [pk]
+  EndDate      datetime
+  ListPrice    money [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table ProductModel {
+  ProductModelID     int [pk]
+  Name               nvarchar(50) [not null, unique]
+  CatalogDescription xml
+  Instructions       xml
+  rowguid            uniqueidentifier [not null, unique]
+  ModifiedDate       datetime [not null]
+}
+
+Table ProductModelIllustration {
+  ProductModelID int [pk]
+  IllustrationID int [pk]
+  ModifiedDate   datetime [not null]
+}
+
+Table ProductModelProductDescriptionCulture {
+  ProductModelID       int [pk]
+  ProductDescriptionID int [pk]
+  CultureID            nchar(6) [pk]
+  ModifiedDate         datetime [not null]
+}
+
+Table ProductPhoto {
+  ProductPhotoID         int [pk]
+  ThumbNailPhoto         varbinary(max)
+  ThumbnailPhotoFileName nvarchar(50)
+  LargePhoto             varbinary(max)
+  LargePhotoFileName     nvarchar(50)
+  ModifiedDate           datetime [not null]
+}
+
+Table ProductProductPhoto {
+  ProductID      int [pk]
+  ProductPhotoID int [pk]
+  Primary        bit [not null]
+  ModifiedDate   datetime [not null]
+}
+
+Table ProductReview {
+  ProductReviewID int [pk]
+  ProductID       int [not null]
+  ReviewerName    nvarchar(50) [not null]
+  ReviewDate      datetime [not null]
+  EmailAddress    nvarchar(50) [not null]
+  Rating          int [not null]
+  Comments        nvarchar(3850)
+  ModifiedDate    datetime [not null]
+}
+
+Table ProductSubcategory {
+  ProductSubcategoryID int [pk]
+  ProductCategoryID    int [not null]
+  Name                 nvarchar(50) [not null, unique]
+  rowguid              uniqueidentifier [not null, unique]
+  ModifiedDate         datetime [not null]
+}
+
+Table ScrapReason {
+  ScrapReasonID smallint [pk]
+  Name          nvarchar(50) [not null, unique]
+  ModifiedDate  datetime [not null]
+}
+
+Table TransactionHistory {
+  TransactionID        int [pk]
+  ProductID            int [not null]
+  ReferenceOrderID     int [not null]
+  ReferenceOrderLineID int [not null]
+  TransactionDate      datetime [not null]
+  TransactionType      nchar(1) [not null]
+  Quantity             int [not null]
+  ActualCost           money [not null]
+  ModifiedDate         datetime [not null]
+}
+
+Table TransactionHistoryArchive {
+  TransactionID        int [pk]
+  ProductID            int [not null]
+  ReferenceOrderID     int [not null]
+  ReferenceOrderLineID int [not null]
+  TransactionDate      datetime [not null]
+  TransactionType      nchar(1) [not null]
+  Quantity             int [not null]
+  ActualCost           money [not null]
+  ModifiedDate         datetime [not null]
+}
+
+Table UnitMeasure {
+  UnitMeasureCode nchar(3) [pk]
+  Name            nvarchar(50) [not null, unique]
+  ModifiedDate    datetime [not null]
+}
+
+Table WorkOrder {
+  WorkOrderID   int [pk]
+  ProductID     int [not null]
+  OrderQty      int [not null]
+  StockedQty    int
+  ScrappedQty   smallint [not null]
+  StartDate     datetime [not null]
+  EndDate       datetime
+  DueDate       datetime [not null]
+  ScrapReasonID smallint
+  ModifiedDate  datetime [not null]
+}
+
+Table WorkOrderRouting {
+  WorkOrderID        int [pk]
+  ProductID          int [pk]
+  OperationSequence  smallint [pk]
+  LocationID         smallint [not null]
+  ScheduledStartDate datetime [not null]
+  ScheduledEndDate   datetime [not null]
+  ActualStartDate    datetime
+  ActualEndDate      datetime
+  ActualResourceHrs  decimal(9,4)
+  PlannedCost        money [not null]
+  ActualCost         money
+  ModifiedDate       datetime [not null]
+}
+
+Table ProductVendor {
+  ProductID        int [pk]
+  BusinessEntityID int [pk]
+  AverageLeadTime  int [not null]
+  StandardPrice    money [not null]
+  LastReceiptCost  money
+  LastReceiptDate  datetime
+  MinOrderQty      int [not null]
+  MaxOrderQty      int [not null]
+  OnOrderQty       int
+  UnitMeasureCode  nchar(3) [not null]
+  ModifiedDate     datetime [not null]
+}
+
+Table PurchaseOrderDetail {
+  PurchaseOrderID       int [pk]
+  PurchaseOrderDetailID int [pk]
+  DueDate               datetime [not null]
+  OrderQty              smallint [not null]
+  ProductID             int [not null]
+  UnitPrice             money [not null]
+  LineTotal             money
+  ReceivedQty           decimal(8,2) [not null]
+  RejectedQty           decimal(8,2) [not null]
+  StockedQty            decimal(9,2)
+  ModifiedDate          datetime [not null]
+}
+
+Table PurchaseOrderHeader {
+  PurchaseOrderID int [pk]
+  RevisionNumber  tinyint [not null]
+  Status          tinyint [not null]
+  EmployeeID      int [not null]
+  VendorID        int [not null]
+  ShipMethodID    int [not null]
+  OrderDate       datetime [not null]
+  ShipDate        datetime
+  SubTotal        money [not null]
+  TaxAmt          money [not null]
+  Freight         money [not null]
+  TotalDue        money [not null]
+  ModifiedDate    datetime [not null]
+}
+
+Table ShipMethod {
+  ShipMethodID int [pk]
+  Name         nvarchar(50) [not null, unique]
+  ShipBase     money [not null]
+  ShipRate     money [not null]
+  rowguid      uniqueidentifier [not null, unique]
+  ModifiedDate datetime [not null]
+}
+
+Table Vendor {
+  BusinessEntityID        int [pk]
+  AccountNumber           nvarchar(15) [not null, unique]
+  Name                    nvarchar(50) [not null]
+  CreditRating            tinyint [not null]
+  PreferredVendorStatus   bit [not null]
+  ActiveFlag              bit [not null]
+  PurchasingWebServiceURL nvarchar(1024)
+  ModifiedDate            datetime [not null]
+}
+
+Table CountryRegionCurrency {
+  CountryRegionCode nvarchar(3) [pk]
+  CurrencyCode      nchar(3) [pk]
+  ModifiedDate      datetime [not null]
+}
+
+Table CreditCard {
+  CreditCardID int [pk]
+  CardType     nvarchar(50) [not null]
+  CardNumber   nvarchar(25) [not null, unique]
+  ExpMonth     tinyint [not null]
+  ExpYear      smallint [not null]
+  ModifiedDate datetime [not null]
+}
+
+Table Currency {
+  CurrencyCode nchar(3) [pk]
+  Name         nvarchar(50) [not null, unique]
+  ModifiedDate datetime [not null]
+}
+
+Table CurrencyRate {
+  CurrencyRateID   int [pk]
+  CurrencyRateDate datetime [not null]
+  FromCurrencyCode nchar(3) [not null]
+  ToCurrencyCode   nchar(3) [not null]
+  AverageRate      money [not null]
+  EndOfDayRate     money [not null]
+  ModifiedDate     datetime [not null]
+}
+
+Table Customer {
+  CustomerID    int [pk]
+  PersonID      int
+  StoreID       int
+  TerritoryID   int
+  AccountNumber varchar(10) [unique]
+  rowguid       uniqueidentifier [not null, unique]
+  ModifiedDate  datetime [not null]
+}
+
+Table PersonCreditCard {
+  BusinessEntityID int [pk]
+  CreditCardID     int [pk]
+  ModifiedDate     datetime [not null]
+}
+
+Table SalesOrderDetail {
+  SalesOrderID          int [pk]
+  SalesOrderDetailID    int [pk]
+  CarrierTrackingNumber nvarchar(25)
+  OrderQty              smallint [not null]
+  ProductID             int [not null]
+  SpecialOfferID        int [not null]
+  UnitPrice             money [not null]
+  UnitPriceDiscount     money [not null]
+  LineTotal             numeric(38,6)
+  rowguid               uniqueidentifier [not null, unique]
+  ModifiedDate          datetime [not null]
+}
+
+Table SalesOrderHeader {
+  SalesOrderID           int [pk]
+  RevisionNumber         tinyint [not null]
+  OrderDate              datetime [not null]
+  DueDate                datetime [not null]
+  ShipDate               datetime
+  Status                 tinyint [not null]
+  OnlineOrderFlag        bit [not null]
+  SalesOrderNumber       nvarchar(25) [unique]
+  PurchaseOrderNumber    nvarchar(25)
+  AccountNumber          nvarchar(15)
+  CustomerID             int [not null]
+  SalesPersonID          int
+  TerritoryID            int
+  BillToAddressID        int [not null]
+  ShipToAddressID        int [not null]
+  ShipMethodID           int [not null]
+  CreditCardID           int
+  CreditCardApprovalCode varchar(15)
+  CurrencyRateID         int
+  SubTotal               money [not null]
+  TaxAmt                 money [not null]
+  Freight                money [not null]
+  TotalDue               money
+  Comment                nvarchar(128)
+  rowguid                uniqueidentifier [not null, unique]
+  ModifiedDate           datetime [not null]
+}
+
+Table SalesOrderHeaderSalesReason {
+  SalesOrderID  int [pk]
+  SalesReasonID int [pk]
+  ModifiedDate  datetime [not null]
+}
+
+Table SalesPerson {
+  BusinessEntityID int [pk]
+  TerritoryID      int
+  SalesQuota       money
+  Bonus            money [not null]
+  CommissionPct    smallmoney [not null]
+  SalesYTD         money [not null]
+  SalesLastYear    money [not null]
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table SalesPersonQuotaHistory {
+  BusinessEntityID int [pk]
+  QuotaDate        datetime [pk]
+  SalesQuota       money [not null]
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table SalesReason {
+  SalesReasonID int [pk]
+  Name          nvarchar(50) [not null]
+  ReasonType    nvarchar(50) [not null]
+  ModifiedDate  datetime [not null]
+}
+
+Table SalesTaxRate {
+  SalesTaxRateID  int [pk]
+  StateProvinceID int [not null]
+  TaxType         tinyint [not null]
+  TaxRate         smallmoney [not null]
+  Name            nvarchar(50) [not null]
+  rowguid         uniqueidentifier [not null, unique]
+  ModifiedDate    datetime [not null]
+}
+
+Table SalesTerritory {
+  TerritoryID       int [pk]
+  Name              nvarchar(50) [not null, unique]
+  CountryRegionCode nvarchar(3) [not null]
+  Group             nvarchar(50) [not null]
+  SalesYTD          money [not null]
+  SalesLastYear     money [not null]
+  CostYTD           money [not null]
+  CostLastYear      money [not null]
+  rowguid           uniqueidentifier [not null, unique]
+  ModifiedDate      datetime [not null]
+}
+
+Table SalesTerritoryHistory {
+  BusinessEntityID int [pk]
+  TerritoryID      int [pk]
+  StartDate        datetime [pk]
+  EndDate          datetime
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table ShoppingCartItem {
+  ShoppingCartItemID int [pk]
+  ShoppingCartID     nvarchar(50) [not null]
+  Quantity           int [not null]
+  ProductID          int [not null]
+  DateCreated        datetime [not null]
+  ModifiedDate       datetime [not null]
+}
+
+Table SpecialOffer {
+  SpecialOfferID int [pk]
+  Description    nvarchar(255) [not null]
+  DiscountPct    smallmoney [not null]
+  Type           nvarchar(50) [not null]
+  Category       nvarchar(50) [not null]
+  StartDate      datetime [not null]
+  EndDate        datetime [not null]
+  MinQty         int [not null]
+  MaxQty         int
+  rowguid        uniqueidentifier [not null, unique]
+  ModifiedDate   datetime [not null]
+}
+
+Table SpecialOfferProduct {
+  SpecialOfferID int [pk]
+  ProductID      int [pk]
+  rowguid        uniqueidentifier [not null, unique]
+  ModifiedDate   datetime [not null]
+}
+
+Table Store {
+  BusinessEntityID int [pk]
+  Name             nvarchar(50) [not null]
+  SalesPersonID    int
+  Demographics     xml
+  rowguid          uniqueidentifier [not null, unique]
+  ModifiedDate     datetime [not null]
+}
+
+Table AWBuildVersion {
+  SystemInformationID tinyint [pk]
+  "Database Version"  nvarchar(25) [not null]
+  VersionDate         datetime [not null]
+  ModifiedDate        datetime [not null]
+}
+
+Table DatabaseLog {
+  DatabaseLogID int [pk]
+  PostTime      datetime [not null]
+  DatabaseUser  sysname [not null]
+  Event         sysname [not null]
+  Schema        sysname
+  Object        sysname
+  TSQL          nvarchar(max) [not null]
+  XmlEvent      xml [not null]
+}
+
+Table ErrorLog {
+  ErrorLogID     int [pk]
+  ErrorTime      datetime [not null]
+  UserName       sysname [not null]
+  ErrorNumber    int [not null]
+  ErrorSeverity  int
+  ErrorState     int
+  ErrorProcedure nvarchar(126)
+  ErrorLine      int
+  ErrorMessage   nvarchar(4000) [not null]
+}
+
+Ref: Address.StateProvinceID > StateProvince.StateProvinceID
+Ref: BusinessEntityAddress.AddressID > Address.AddressID
+Ref: BusinessEntityAddress.AddressTypeID > AddressType.AddressTypeID
+Ref: BusinessEntityAddress.BusinessEntityID > BusinessEntity.BusinessEntityID
+Ref: BusinessEntityContact.PersonID > Person.BusinessEntityID
+Ref: BusinessEntityContact.ContactTypeID > ContactType.ContactTypeID
+Ref: BusinessEntityContact.BusinessEntityID > BusinessEntity.BusinessEntityID
+Ref: EmailAddress.BusinessEntityID > Person.BusinessEntityID
+Ref: Password.BusinessEntityID - Person.BusinessEntityID
+Ref: Person.BusinessEntityID - BusinessEntity.BusinessEntityID
+Ref: PersonPhone.BusinessEntityID > Person.BusinessEntityID
+Ref: PersonPhone.PhoneNumberTypeID > PhoneNumberType.PhoneNumberTypeID
+Ref: StateProvince.CountryRegionCode > CountryRegion.CountryRegionCode
+Ref: StateProvince.TerritoryID > SalesTerritory.TerritoryID
+Ref: Employee.BusinessEntityID - Person.BusinessEntityID
+Ref: EmployeeDepartmentHistory.DepartmentID > Department.DepartmentID
+Ref: EmployeeDepartmentHistory.BusinessEntityID > Employee.BusinessEntityID
+Ref: EmployeeDepartmentHistory.ShiftID > Shift.ShiftID
+Ref: EmployeePayHistory.BusinessEntityID > Employee.BusinessEntityID
+Ref: JobCandidate.BusinessEntityID > Employee.BusinessEntityID
+Ref: BillOfMaterials.ProductAssemblyID > Product.ProductID
+Ref: BillOfMaterials.ComponentID > Product.ProductID
+Ref: BillOfMaterials.UnitMeasureCode > UnitMeasure.UnitMeasureCode
+Ref: Document.Owner > Employee.BusinessEntityID
+Ref: Product.SizeUnitMeasureCode > UnitMeasure.UnitMeasureCode
+Ref: Product.WeightUnitMeasureCode > UnitMeasure.UnitMeasureCode
+Ref: Product.ProductModelID > ProductModel.ProductModelID
+Ref: Product.ProductSubcategoryID > ProductSubcategory.ProductSubcategoryID
+Ref: ProductCostHistory.ProductID > Product.ProductID
+Ref: ProductDocument.ProductID > Product.ProductID
+Ref: ProductDocument.DocumentNode > Document.DocumentNode
+Ref: ProductInventory.LocationID > Location.LocationID
+Ref: ProductInventory.ProductID > Product.ProductID
+Ref: ProductListPriceHistory.ProductID > Product.ProductID
+Ref: ProductModelIllustration.ProductModelID > ProductModel.ProductModelID
+Ref: ProductModelIllustration.IllustrationID > Illustration.IllustrationID
+Ref: ProductModelProductDescriptionCulture.ProductDescriptionID > ProductDescription.ProductDescriptionID
+Ref: ProductModelProductDescriptionCulture.CultureID > Culture.CultureID
+Ref: ProductModelProductDescriptionCulture.ProductModelID > ProductModel.ProductModelID
+Ref: ProductProductPhoto.ProductID > Product.ProductID
+Ref: ProductProductPhoto.ProductPhotoID > ProductPhoto.ProductPhotoID
+Ref: ProductReview.ProductID > Product.ProductID
+Ref: ProductSubcategory.ProductCategoryID > ProductCategory.ProductCategoryID
+Ref: TransactionHistory.ProductID > Product.ProductID
+Ref: WorkOrder.ProductID > Product.ProductID
+Ref: WorkOrder.ScrapReasonID > ScrapReason.ScrapReasonID
+Ref: WorkOrderRouting.LocationID > Location.LocationID
+Ref: WorkOrderRouting.WorkOrderID > WorkOrder.WorkOrderID
+Ref: ProductVendor.ProductID > Product.ProductID
+Ref: ProductVendor.UnitMeasureCode > UnitMeasure.UnitMeasureCode
+Ref: ProductVendor.BusinessEntityID > Vendor.BusinessEntityID
+Ref: PurchaseOrderDetail.ProductID > Product.ProductID
+Ref: PurchaseOrderDetail.PurchaseOrderID > PurchaseOrderHeader.PurchaseOrderID
+Ref: PurchaseOrderHeader.EmployeeID > Employee.BusinessEntityID
+Ref: PurchaseOrderHeader.VendorID > Vendor.BusinessEntityID
+Ref: PurchaseOrderHeader.ShipMethodID > ShipMethod.ShipMethodID
+Ref: Vendor.BusinessEntityID - BusinessEntity.BusinessEntityID
+Ref: CountryRegionCurrency.CountryRegionCode > CountryRegion.CountryRegionCode
+Ref: CountryRegionCurrency.CurrencyCode > Currency.CurrencyCode
+Ref: CurrencyRate.FromCurrencyCode > Currency.CurrencyCode
+Ref: CurrencyRate.ToCurrencyCode > Currency.CurrencyCode
+Ref: Customer.PersonID > Person.BusinessEntityID
+Ref: Customer.StoreID > Store.BusinessEntityID
+Ref: Customer.TerritoryID > SalesTerritory.TerritoryID
+Ref: PersonCreditCard.BusinessEntityID > Person.BusinessEntityID
+Ref: PersonCreditCard.CreditCardID > CreditCard.CreditCardID
+Ref: SalesOrderDetail.SalesOrderID > SalesOrderHeader.SalesOrderID
+Ref: SalesOrderDetail.SpecialOfferID > SpecialOfferProduct.SpecialOfferID
+Ref: SalesOrderHeader.BillToAddressID > Address.AddressID
+Ref: SalesOrderHeader.ShipToAddressID > Address.AddressID
+Ref: SalesOrderHeader.CreditCardID > CreditCard.CreditCardID
+Ref: SalesOrderHeader.CurrencyRateID > CurrencyRate.CurrencyRateID
+Ref: SalesOrderHeader.CustomerID > Customer.CustomerID
+Ref: SalesOrderHeader.SalesPersonID > SalesPerson.BusinessEntityID
+Ref: SalesOrderHeader.ShipMethodID > ShipMethod.ShipMethodID
+Ref: SalesOrderHeader.TerritoryID > SalesTerritory.TerritoryID
+Ref: SalesOrderHeaderSalesReason.SalesReasonID > SalesReason.SalesReasonID
+Ref: SalesOrderHeaderSalesReason.SalesOrderID > SalesOrderHeader.SalesOrderID
+Ref: SalesPerson.BusinessEntityID - Employee.BusinessEntityID
+Ref: SalesPerson.TerritoryID > SalesTerritory.TerritoryID
+Ref: SalesPersonQuotaHistory.BusinessEntityID > SalesPerson.BusinessEntityID
+Ref: SalesTaxRate.StateProvinceID > StateProvince.StateProvinceID
+Ref: SalesTerritory.CountryRegionCode > CountryRegion.CountryRegionCode
+Ref: SalesTerritoryHistory.BusinessEntityID > SalesPerson.BusinessEntityID
+Ref: SalesTerritoryHistory.TerritoryID > SalesTerritory.TerritoryID
+Ref: ShoppingCartItem.ProductID > Product.ProductID
+Ref: SpecialOfferProduct.ProductID > Product.ProductID
+Ref: SpecialOfferProduct.SpecialOfferID > SpecialOffer.SpecialOfferID
+Ref: Store.BusinessEntityID - BusinessEntity.BusinessEntityID
+Ref: Store.SalesPersonID > SalesPerson.BusinessEntityID
+
+TableGroup person {
+  Address
+  AddressType
+  BusinessEntity
+  BusinessEntityAddress
+  BusinessEntityContact
+  ContactType
+  CountryRegion
+  EmailAddress
+  Password
+  Person
+  PersonPhone
+  PhoneNumberType
+  StateProvince
+}
+
+TableGroup human_resources {
+  Department
+  Employee
+  EmployeeDepartmentHistory
+  EmployeePayHistory
+  JobCandidate
+  Shift
+}
+
+TableGroup production {
+  BillOfMaterials
+  Culture
+  Document
+  Illustration
+  Location
+  Product
+  ProductCategory
+  ProductCostHistory
+  ProductDescription
+  ProductDocument
+  ProductInventory
+  ProductListPriceHistory
+  ProductModel
+  ProductModelIllustration
+  ProductModelProductDescriptionCulture
+  ProductPhoto
+  ProductProductPhoto
+  ProductReview
+  ProductSubcategory
+  ScrapReason
+  TransactionHistory
+  TransactionHistoryArchive
+  UnitMeasure
+  WorkOrder
+  WorkOrderRouting
+}
+
+TableGroup purchasing {
+  ProductVendor
+  PurchaseOrderDetail
+  PurchaseOrderHeader
+  ShipMethod
+  Vendor
+}
+
+TableGroup sales {
+  CountryRegionCurrency
+  CreditCard
+  Currency
+  CurrencyRate
+  Customer
+  PersonCreditCard
+  SalesOrderDetail
+  SalesOrderHeader
+  SalesOrderHeaderSalesReason
+  SalesPerson
+  SalesPersonQuotaHistory
+  SalesReason
+  SalesTaxRate
+  SalesTerritory
+  SalesTerritoryHistory
+  ShoppingCartItem
+  SpecialOffer
+  SpecialOfferProduct
+  Store
+}

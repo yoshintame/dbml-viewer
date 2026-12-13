@@ -36,7 +36,7 @@ Bench variants: `hand` (when a `.dbdiagram` exists), `elk-layered`, `elk-stress`
 
 ## Fixtures
 
-- `fixtures/public/`: Sakila, Chinook, Northwind and WideWorldImporters as DBML; sources and licenses are in `fixtures/public/README.md`.
+- `fixtures/public/`: Sakila, Chinook, Northwind and WideWorldImporters as DBML, plus three large real schemas for profiling at target sizes: AdventureWorks (71 tables, 5 groups), Forem (136 tables, ungrouped) and a 26-module Magento 2 subset (255 tables, 26 groups); sources and licenses are in `fixtures/public/README.md`, converters in `tools/fixtures/`.
 - `fixtures/private/` is gitignored. It holds work schemas; a `<name>.dbdiagram` next to `<name>.dbml` adds the hand layout from `defaultView.tablePositions` as the `hand` variant.
 
 ## How it works
