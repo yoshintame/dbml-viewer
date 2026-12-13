@@ -1,6 +1,7 @@
 import type { Avoid } from 'libavoid-js'
 
 import type { Positions } from '#src/geometry/index'
+import { countProbe, measure } from '#src/probe/index'
 import { createLibavoidRouter } from '#src/routing/index'
 import type { Schema } from '#src/schema/index'
 
@@ -67,18 +68,29 @@ export function runSeedJob({ job, avoid }: RunSeedJobInput): SeedResult {
   const { schema, starts, iterations, temperatureScale, previous, seed } = job
   const context = createEvaluationContext({ schema, avoid, previous })
 
-  const annealing = runAnnealing({
-    context,
-    starts,
-    iterations,
-    temperatureScale,
-    seed,
+  const annealing = measure('anneal.total', () =>
+    runAnnealing({
+      context,
+      starts,
+      iterations,
+      temperatureScale,
+      seed,
+    }),
+  )
+  const picked = measure('topk.total', () =>
+    pickBestByFullScore({
+      context,
+      candidates: annealing.candidates,
+    }),
+  )
+  const polished = measure('polish.total', () =>
+    polish({ context, start: picked.best, seed }),
+  )
+  countProbe({ name: 'topk.evaluations', value: picked.evaluated.length })
+  countProbe({
+    name: 'polish.evaluations',
+    value: polished.routingMs.length,
   })
-  const picked = pickBestByFullScore({
-    context,
-    candidates: annealing.candidates,
-  })
-  const polished = polish({ context, start: picked.best, seed })
 
   return {
     seed,

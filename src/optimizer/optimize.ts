@@ -3,6 +3,7 @@ import type { Avoid } from 'libavoid-js'
 import { inferClusters } from '#src/analysis/index'
 import type { Positions } from '#src/geometry/index'
 import type { EvaluatedLayout } from '#src/metrics/index'
+import { measure, measureAsync } from '#src/probe/index'
 import type { Cluster, Schema } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
@@ -64,9 +65,14 @@ export async function optimizeLayout({
 }: OptimizeLayoutInput): Promise<OptimizeResult> {
   const startedAt = performance.now()
   const schema = autoClusters
-    ? { ...input, clusters: inferClusters(input) }
+    ? {
+        ...input,
+        clusters: measure('analysis.clusters', () => inferClusters(input)),
+      }
     : input
-  const mode = await getOptimizeMode({ schema, previous })
+  const mode = await measureAsync('start.total', () =>
+    getOptimizeMode({ schema, previous }),
+  )
   const iterations = getIterationsPerStart({
     tableCount: schema.tables.length,
     iterationScale,
@@ -76,32 +82,36 @@ export async function optimizeLayout({
     (_, index) => seed * Math.max(1, seedCount) + index,
   )
 
-  const results = await runSeedJobs({
-    jobs: seeds.map((jobSeed) => ({
-      schema,
-      starts: mode.starts,
-      iterations,
-      temperatureScale: mode.temperatureScale,
-      previous: mode.previous,
-      seed: jobSeed,
-    })),
-    avoid,
-    parallel: seeds.length > 1 ? parallel : false,
-  })
+  const results = await measureAsync('seeds.wall', () =>
+    runSeedJobs({
+      jobs: seeds.map((jobSeed) => ({
+        schema,
+        starts: mode.starts,
+        iterations,
+        temperatureScale: mode.temperatureScale,
+        previous: mode.previous,
+        seed: jobSeed,
+      })),
+      avoid,
+      parallel: seeds.length > 1 ? parallel : false,
+    }),
+  )
   const winner = pickWinner(results)
   const refinedAt = performance.now()
-  const refined = await refine({
-    schema,
-    start: winner.best,
-    evaluateStates: (states) =>
-      evaluateStates({
-        schema,
-        previous: mode.previous,
-        states,
-        avoid,
-        parallel,
-      }),
-  })
+  const refined = await measureAsync('refine.wall', () =>
+    refine({
+      schema,
+      start: winner.best,
+      evaluateStates: (states) =>
+        evaluateStates({
+          schema,
+          previous: mode.previous,
+          states,
+          avoid,
+          parallel,
+        }),
+    }),
+  )
   const refineMs = performance.now() - refinedAt
   const { best } = refined
   const routingMs = [

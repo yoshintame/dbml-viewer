@@ -4,6 +4,7 @@ import {
   evaluateLayout,
   type LayoutEvaluation,
 } from '#src/metrics/index'
+import { measure, recordProbe } from '#src/probe/index'
 import { createRandom, type Random } from '#src/random/index'
 import { type RouteLayout, routeManhattan } from '#src/routing/index'
 import type { Schema, Table } from '#src/schema/index'
@@ -125,7 +126,9 @@ function runChain({
       optimizerConfig.startTemperature *
       (optimizerConfig.endTemperature / optimizerConfig.startTemperature) **
         progress
-    const proposal = applyRandomMove({ state: current, random })
+    const proposal = measure('anneal.move', () =>
+      applyRandomMove({ state: current, random }),
+    )
     const proposalScore = evaluateCheap({ context, state: proposal })
     const delta = proposalScore - currentScore
     const accepted =
@@ -136,14 +139,14 @@ function runChain({
     currentScore = proposalScore
     if (currentScore < bestScore) {
       bestScore = currentScore
-      offered = offerCandidate({
-        candidates: offered,
-        candidate: {
-          state: cloneState(current),
-          key: getStructureKey(current),
-          cheapScore: currentScore,
-        },
-      })
+      const candidate = {
+        state: cloneState(current),
+        key: getStructureKey(current),
+        cheapScore: currentScore,
+      }
+      offered = measure('anneal.offer', () =>
+        offerCandidate({ candidates: offered, candidate }),
+      )
     }
   }
 
@@ -171,34 +174,67 @@ interface EvaluateStateInput {
 }
 
 function evaluateCheap({ context, state }: EvaluateStateInput) {
-  const positions = realizeState({ state, tablesById: context.tablesById })
-  const { score } = evaluateLayout({
-    schema: context.schema,
-    positions,
-    route: routeManhattan,
-    weights: cheapScoreWeights,
+  return measure('cheap.eval', () => {
+    const positions = measure('cheap.realize', () =>
+      realizeState({ state, tablesById: context.tablesById }),
+    )
+    const { score } = measureEvaluation({
+      prefix: 'cheap',
+      evaluate: () =>
+        evaluateLayout({
+          schema: context.schema,
+          positions,
+          route: routeManhattan,
+          weights: cheapScoreWeights,
+        }),
+    })
+    return score.total + context.penalty(positions)
   })
-  return score.total + context.penalty(positions)
+}
+
+interface MeasureEvaluationInput {
+  prefix: string
+  evaluate: () => LayoutEvaluation
+}
+
+function measureEvaluation({ prefix, evaluate }: MeasureEvaluationInput) {
+  const startedAt = performance.now()
+  const evaluation = evaluate()
+  const ms = performance.now() - startedAt
+  recordProbe({ name: `${prefix}.route`, ms: evaluation.routingMs })
+  recordProbe({
+    name: `${prefix}.metrics-and-score`,
+    ms: ms - evaluation.routingMs,
+  })
+  return evaluation
 }
 
 export function evaluateFull({
   context,
   state,
 }: EvaluateStateInput): FullCandidate {
-  const positions = realizeState({ state, tablesById: context.tablesById })
-  const evaluation = evaluateLayout({
-    schema: context.schema,
-    positions,
-    route: context.route,
+  return measure('full.eval', () => {
+    const positions = measure('full.realize', () =>
+      realizeState({ state, tablesById: context.tablesById }),
+    )
+    const evaluation = measureEvaluation({
+      prefix: 'full',
+      evaluate: () =>
+        evaluateLayout({
+          schema: context.schema,
+          positions,
+          route: context.route,
+        }),
+    })
+    const displacementPenalty = context.penalty(positions)
+    return {
+      ...evaluation,
+      state,
+      positions,
+      displacementPenalty,
+      total: evaluation.score.total + displacementPenalty,
+    }
   })
-  const displacementPenalty = context.penalty(positions)
-  return {
-    ...evaluation,
-    state,
-    positions,
-    displacementPenalty,
-    total: evaluation.score.total + displacementPenalty,
-  }
 }
 
 interface PickBestByFullScoreInput {

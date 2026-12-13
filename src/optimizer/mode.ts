@@ -1,5 +1,6 @@
 import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import { type Positions, tableGeometry } from '#src/geometry/index'
+import { measure, measureAsync } from '#src/probe/index'
 import type { Schema, Table } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
@@ -57,9 +58,13 @@ export async function getOptimizeMode({
 }
 
 async function getFreshStarts(schema: Schema): Promise<StartState[]> {
-  const layered = await layoutWithElkLayered(schema)
-  const stress = await layoutWithElkStress(schema)
-  return [
+  const layered = await measureAsync('start.elk-layered', () =>
+    layoutWithElkLayered(schema),
+  )
+  const stress = await measureAsync('start.elk-stress', () =>
+    layoutWithElkStress(schema),
+  )
+  return measure('start.read-states', () => [
     {
       name: 'elk-layered',
       state: getStateFromPositions({
@@ -77,7 +82,7 @@ async function getFreshStarts(schema: Schema): Promise<StartState[]> {
       }),
     },
     { name: 'group-grid', state: getGroupGridState(schema) },
-  ]
+  ])
 }
 
 interface GetDisplacementPenaltyInput {

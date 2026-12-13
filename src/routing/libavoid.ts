@@ -9,6 +9,7 @@ import {
   type Positions,
   Side,
 } from '#src/geometry/index'
+import { countProbe, measure, recordProbe } from '#src/probe/index'
 import type { Schema } from '#src/schema/index'
 
 import { routeManhattan } from './manhattan'
@@ -41,24 +42,34 @@ function routeWithLibavoid({
   schema,
   positions,
 }: RouteWithLibavoidInput): RoutedEdge[] {
-  const bundled = routeWithBuffers({
-    avoid,
-    schema,
-    positions,
-    bundleCommonPorts: true,
-  })
-  const bundledShared = countSharedSegments({ schema, edges: bundled })
-  if (bundledShared === 0) return bundled
+  return measure('libavoid.layout', () => {
+    const bundled = measure('libavoid.bundled-pass', () =>
+      routeWithBuffers({
+        avoid,
+        schema,
+        positions,
+        bundleCommonPorts: true,
+      }),
+    )
+    const bundledShared = measure('libavoid.shared-check', () =>
+      countSharedSegments({ schema, edges: bundled }),
+    )
+    if (bundledShared === 0) return bundled
 
-  const nudged = routeWithBuffers({
-    avoid,
-    schema,
-    positions,
-    bundleCommonPorts: false,
+    const nudged = measure('libavoid.nudged-pass', () =>
+      routeWithBuffers({
+        avoid,
+        schema,
+        positions,
+        bundleCommonPorts: false,
+      }),
+    )
+    return measure('libavoid.shared-check', () =>
+      countSharedSegments({ schema, edges: nudged }),
+    ) < bundledShared
+      ? nudged
+      : bundled
   })
-  return countSharedSegments({ schema, edges: nudged }) < bundledShared
-    ? nudged
-    : bundled
 }
 
 interface RouteWithBuffersInput extends RouteWithLibavoidInput {
@@ -73,14 +84,17 @@ function routeWithBuffers({
 }: RouteWithBuffersInput): RoutedEdge[] {
   let edges: AttemptedEdge[] = []
   for (const bufferDistance of getBufferDistances()) {
-    edges = routeOnce({
-      avoid,
-      schema,
-      positions,
-      bufferDistance,
-      bundleCommonPorts,
-    })
+    edges = measure('libavoid.route-once', () =>
+      routeOnce({
+        avoid,
+        schema,
+        positions,
+        bufferDistance,
+        bundleCommonPorts,
+      }),
+    )
     if (edges.every((edge) => edge.isValid)) break
+    countProbe({ name: 'libavoid.buffer-retries', value: 1 })
   }
 
   const invalidRefIds = new Set(
@@ -88,6 +102,7 @@ function routeWithBuffers({
   )
   if (invalidRefIds.size === 0)
     return edges.map(({ refId, points }) => ({ refId, points }))
+  countProbe({ name: 'libavoid.manhattan-fallbacks', value: 1 })
 
   const fallbackByRef = new Map(
     routeManhattan({ schema, positions }).map((edge) => [edge.refId, edge]),
@@ -125,6 +140,8 @@ function routeOnce({
   bufferDistance,
   bundleCommonPorts,
 }: RouteOnceInput): AttemptedEdge[] {
+  countProbe({ name: 'libavoid.routed-refs', value: schema.refs.length })
+  const setupStartedAt = performance.now()
   const rectsByTable = getTableRects({ schema, positions })
   const router = new avoid.Router(avoid.RouterFlag.OrthogonalRouting)
 
@@ -218,20 +235,30 @@ function routeOnce({
       return { refId: ref.id, connector }
     })
 
-    router.processTransaction()
-
-    return connectors.map(({ refId, connector }) => {
-      const points = simplifyPolyline(
-        connector.displayRoute().map((point) => ({ x: point.x, y: point.y })),
-      )
-      return {
-        refId,
-        points,
-        isValid: connector.hasValidRoute() ? isOrthogonal(points) : false,
-      }
+    recordProbe({
+      name: 'libavoid.router-setup',
+      ms: performance.now() - setupStartedAt,
     })
+    measure('libavoid.process-transaction', () => {
+      router.processTransaction()
+    })
+
+    return measure('libavoid.read-routes', () =>
+      connectors.map(({ refId, connector }) => {
+        const points = simplifyPolyline(
+          connector.displayRoute().map((point) => ({ x: point.x, y: point.y })),
+        )
+        return {
+          refId,
+          points,
+          isValid: connector.hasValidRoute() ? isOrthogonal(points) : false,
+        }
+      }),
+    )
   } finally {
-    router.delete()
+    measure('libavoid.router-delete', () => {
+      router.delete()
+    })
   }
 }
 

@@ -16,6 +16,7 @@ import {
   type Segment,
   tableGeometry,
 } from '#src/geometry/index'
+import { measure } from '#src/probe/index'
 import { countSharedSegments, type RoutedEdge } from '#src/routing/index'
 import type { RefEnd, Schema } from '#src/schema/index'
 
@@ -58,28 +59,47 @@ export function computeMetrics({
   positions,
   edges,
 }: ComputeMetricsInput): Metrics {
-  const rectsByTable = getTableRects({ schema, positions })
-  const segmentsByEdge = edges.map((edge) => getSegments(edge.points))
-  const groupBoxes = getGroupBoxes({ schema, rectsByTable })
-  const clusterBoxes = getClusterBoxes({ schema, rectsByTable })
-  const bounds = getDiagramBounds({
-    rects: [...rectsByTable.values()],
-    frames: [...groupBoxes, ...clusterBoxes].map(({ box }) => box),
-    edges,
-  })
+  const { rectsByTable, segmentsByEdge, groupBoxes, bounds } = measure(
+    'metrics.geometry',
+    () => {
+      const rects = getTableRects({ schema, positions })
+      const groups = getGroupBoxes({ schema, rectsByTable: rects })
+      const clusterBoxes = getClusterBoxes({ schema, rectsByTable: rects })
+      return {
+        rectsByTable: rects,
+        segmentsByEdge: edges.map((edge) => getSegments(edge.points)),
+        groupBoxes: groups,
+        bounds: getDiagramBounds({
+          rects: [...rects.values()],
+          frames: [...groups, ...clusterBoxes].map(({ box }) => box),
+          edges,
+        }),
+      }
+    },
+  )
 
   return {
     hard: {
-      tableOverlaps: countTableOverlaps([...rectsByTable.values()]),
-      edgesThroughTables: countEdgesThroughTables({
-        segmentsByEdge,
-        rects: [...rectsByTable.values()],
-      }),
-      sharedSegments: countSharedSegments({ schema, edges }),
-      endpointsOffRow: countEndpointsOffRow({ schema, edges, rectsByTable }),
+      tableOverlaps: measure('metrics.table-overlaps', () =>
+        countTableOverlaps([...rectsByTable.values()]),
+      ),
+      edgesThroughTables: measure('metrics.edges-through-tables', () =>
+        countEdgesThroughTables({
+          segmentsByEdge,
+          rects: [...rectsByTable.values()],
+        }),
+      ),
+      sharedSegments: measure('metrics.shared-segments', () =>
+        countSharedSegments({ schema, edges }),
+      ),
+      endpointsOffRow: measure('metrics.endpoints-off-row', () =>
+        countEndpointsOffRow({ schema, edges, rectsByTable }),
+      ),
     },
     soft: {
-      crossings: countCrossings(segmentsByEdge),
+      crossings: measure('metrics.crossings', () =>
+        countCrossings(segmentsByEdge),
+      ),
       bends: edges.reduce(
         (sum, edge) => sum + Math.max(0, edge.points.length - 2),
         0,
@@ -95,18 +115,22 @@ export function computeMetrics({
         0,
       ),
       aspectRatio: bounds.height > 0 ? bounds.width / bounds.height : 1,
-      groupForeignTables: groupBoxes.reduce(
-        (sum, { group, box }) =>
-          sum +
-          [...rectsByTable].filter(([tableId, rect]) =>
-            group.tableIds.includes(tableId)
-              ? false
-              : getRectIntersectionArea(rect, box) > 0,
-          ).length,
-        0,
+      groupForeignTables: measure('metrics.group-foreign-tables', () =>
+        groupBoxes.reduce(
+          (sum, { group, box }) =>
+            sum +
+            [...rectsByTable].filter(([tableId, rect]) =>
+              group.tableIds.includes(tableId)
+                ? false
+                : getRectIntersectionArea(rect, box) > 0,
+            ).length,
+          0,
+        ),
       ),
       groupOverlaps: countTableOverlaps(groupBoxes.map(({ box }) => box)),
-      affinity: getAffinityDistance({ schema, rectsByTable }),
+      affinity: measure('metrics.affinity', () =>
+        getAffinityDistance({ schema, rectsByTable }),
+      ),
     },
   }
 }

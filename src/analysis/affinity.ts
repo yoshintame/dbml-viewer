@@ -1,3 +1,4 @@
+import { measure } from '#src/probe/index'
 import type { Schema, Table } from '#src/schema/index'
 
 export enum AffinityReason {
@@ -26,7 +27,9 @@ const affinitiesBySchema = new WeakMap<Schema, TableAffinity[]>()
 export function getTableAffinities(schema: Schema): TableAffinity[] {
   const cached = affinitiesBySchema.get(schema)
   if (cached !== undefined) return cached
-  const affinities = deriveTableAffinities(schema)
+  const affinities = measure('analysis.affinities', () =>
+    deriveTableAffinities(schema),
+  )
   affinitiesBySchema.set(schema, affinities)
   return affinities
 }

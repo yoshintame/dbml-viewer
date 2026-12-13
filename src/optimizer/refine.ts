@@ -1,4 +1,5 @@
 import { getTableHeight, tableGeometry } from '#src/geometry/index'
+import { countProbe, measure, measureAsync } from '#src/probe/index'
 import type { Schema, Table } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
@@ -49,18 +50,24 @@ export async function refine({
     let improved = false
     for (const item of items) {
       const seen = new Set([getStructureKey(best.state)])
-      const states = getSlotStates({
-        state: best.state,
-        item,
-        tablesById,
-      }).filter((state) => {
-        const key = getStructureKey(state)
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
-      })
+      const current = best
+      const states = measure('refine.slot-states', () =>
+        getSlotStates({
+          state: current.state,
+          item,
+          tablesById,
+        }).filter((state) => {
+          const key = getStructureKey(state)
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        }),
+      )
       if (states.length === 0) continue
-      const proposals = await evaluateStates(states)
+      countProbe({ name: 'refine.batches', value: 1 })
+      const proposals = await measureAsync('refine.evaluate-wall', () =>
+        evaluateStates(states),
+      )
       routingMs.push(...proposals.map((proposal) => proposal.routingMs))
       const winner = proposals.reduce(
         (leader, proposal) =>

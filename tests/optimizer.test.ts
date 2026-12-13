@@ -4,6 +4,7 @@ import { inferClusters } from '#src/analysis/index'
 import { getDisplacement, optimizeLayout } from '#src/optimizer/index'
 import { getGroupGridState, getStateFromPositions } from '#src/optimizer/start'
 import { realizeState } from '#src/optimizer/state'
+import { getProbeSnapshot, resetProbe, setProbeEnabled } from '#src/probe/index'
 import { loadAvoid } from '#src/routing/index'
 import { parseDbml, type Schema } from '#src/schema/index'
 import { applySchemaEdit, SchemaEdit } from '#src/stability/index'
@@ -122,6 +123,31 @@ describe('determinism', () => {
     expect(first.score.total).toBe(
       Math.min(...first.stats.seeds.map(({ score }) => score)),
     )
+  }, 60_000)
+  test('profiling probes record phases without changing the result', async () => {
+    const schema = await loadFixture('chinook')
+    const avoid = await loadAvoid()
+    const run = () =>
+      optimizeLayout({
+        schema,
+        avoid,
+        seed: 3,
+        iterationScale: quick,
+        seedCount: 2,
+      })
+    const plain = await run()
+    setProbeEnabled(true)
+    resetProbe()
+    const probed = await run().finally(() => {
+      setProbeEnabled(false)
+    })
+    const { spans } = getProbeSnapshot()
+
+    expect([...probed.positions]).toEqual([...plain.positions])
+    expect(probed.edges).toEqual(plain.edges)
+    expect(probed.score).toEqual(plain.score)
+    expect(spans['cheap.eval']?.calls).toBe(probed.stats.cheapEvaluations)
+    expect(spans['full.eval']?.calls).toBe(probed.stats.fullEvaluations)
   }, 60_000)
 })
 
