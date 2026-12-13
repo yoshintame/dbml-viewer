@@ -1,0 +1,15 @@
+export const optimizerConfig = {
+  iterationsPerTable: 500,
+  minIterations: 4000,
+  maxIterations: 10000,
+  startTemperature: 400,
+  endTemperature: 3,
+  stabilityTemperatureScale: 0.1,
+  restartsPerStart: 1,
+  topK: 8,
+  polishRouteBudget: 12_000,
+  minPolishEvaluations: 100,
+  maxPolishEvaluations: 400,
+  displacementPerMovedTable: 300,
+  displacementPerTableWidth: 150,
+}
