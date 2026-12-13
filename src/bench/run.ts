@@ -7,12 +7,7 @@ import { getHandPositions, layoutWithHola } from '#src/baselines/index'
 import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import type { Positions } from '#src/geometry/index'
 import { toLayoutFile } from '#src/layout/index'
-import {
-  computeMetrics,
-  type Metrics,
-  type ScoreBreakdown,
-  scoreMetrics,
-} from '#src/metrics/index'
+import { type EvaluatedLayout, evaluateLayout } from '#src/metrics/index'
 import { optimizeLayout } from '#src/optimizer/index'
 import { createRandom, hashString } from '#src/random/index'
 import {
@@ -21,7 +16,7 @@ import {
   renderMetricsPage,
   renderSvg,
 } from '#src/render/index'
-import { type RoutedEdge, routeWithLibavoid } from '#src/routing/index'
+import { createLibavoidRouter } from '#src/routing/index'
 import { parseDbml, type Schema } from '#src/schema/index'
 import {
   runStabilityScenarios,
@@ -38,14 +33,8 @@ export enum Variant {
   Optimizer = 'optimizer',
 }
 
-interface VariantResult {
+interface VariantResult extends EvaluatedLayout {
   variant: Variant
-  positions: Positions
-  edges: RoutedEdge[]
-  metrics: Metrics
-  score: ScoreBreakdown
-  runtimeMs: number
-  routingMs: number[]
   note: string
 }
 
@@ -108,6 +97,7 @@ async function runFixture({
     source: await Bun.file(fixture.dbmlPath).text(),
   })
   const results: VariantResult[] = []
+  const route = createLibavoidRouter(avoid)
 
   async function addBaseline(
     variant: Variant,
@@ -116,18 +106,17 @@ async function runFixture({
   ) {
     const startedAt = performance.now()
     const positions = await getPositions()
-    const routedAt = performance.now()
-    const edges = routeWithLibavoid({ avoid, schema, positions })
-    const finishedAt = performance.now()
-    const metrics = computeMetrics({ schema, positions, edges })
+    const { routingMs, ...evaluation } = evaluateLayout({
+      schema,
+      positions,
+      route,
+    })
     results.push({
       variant,
       positions,
-      edges,
-      metrics,
-      score: scoreMetrics(metrics),
-      runtimeMs: finishedAt - startedAt,
-      routingMs: [finishedAt - routedAt],
+      ...evaluation,
+      runtimeMs: performance.now() - startedAt,
+      routingMs: [routingMs],
       note,
     })
   }
@@ -155,13 +144,8 @@ async function runFixture({
     iterationScale,
   })
   results.push({
+    ...optimized,
     variant: Variant.Optimizer,
-    positions: optimized.positions,
-    edges: optimized.edges,
-    metrics: optimized.metrics,
-    score: optimized.score,
-    runtimeMs: optimized.stats.totalMs,
-    routingMs: optimized.stats.routingMs,
     note: `${optimized.stats.cheapEvaluations} estimates, ${optimized.stats.fullEvaluations} libavoid evaluations`,
   })
 

@@ -4,17 +4,11 @@ import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import { type Positions, tableGeometry } from '#src/geometry/index'
 import {
   cheapScoreWeights,
-  computeMetrics,
-  type Metrics,
-  type ScoreBreakdown,
-  scoreMetrics,
+  type EvaluatedLayout,
+  evaluateLayout,
 } from '#src/metrics/index'
 import { createRandom } from '#src/random/index'
-import {
-  type RoutedEdge,
-  routeManhattan,
-  routeWithLibavoid,
-} from '#src/routing/index'
+import { createLibavoidRouter, routeManhattan } from '#src/routing/index'
 import type { Schema, Table } from '#src/schema/index'
 
 import { getDisplacement } from './displacement'
@@ -50,16 +44,10 @@ export interface OptimizerStats {
   cheapEvaluations: number
   cheapMs: number
   fullEvaluations: number
-  routingMs: number[]
   candidateScores: { cheap: number; full: number }[]
-  totalMs: number
 }
 
-export interface OptimizeResult {
-  positions: Positions
-  edges: RoutedEdge[]
-  metrics: Metrics
-  score: ScoreBreakdown
+export interface OptimizeResult extends EvaluatedLayout {
   displacementPenalty: number
   stats: OptimizerStats
 }
@@ -93,10 +81,10 @@ export async function optimizeLayout({
     cheapEvaluations: 0,
     cheapMs: 0,
     fullEvaluations: 0,
-    routingMs: [],
     candidateScores: [],
-    totalMs: 0,
   }
+  const routingMs: number[] = []
+  const routeWithLibavoid = createLibavoidRouter(avoid)
 
   function getPenalty(positions: Positions) {
     return previous === undefined
@@ -107,12 +95,13 @@ export async function optimizeLayout({
   function evaluateCheap(state: ColumnsState) {
     const evaluatedAt = performance.now()
     const positions = realizeState({ state, tablesById })
-    const edges = routeManhattan({ schema, positions })
     const score =
-      scoreMetrics(
-        computeMetrics({ schema, positions, edges }),
-        cheapScoreWeights,
-      ).total + getPenalty(positions)
+      evaluateLayout({
+        schema,
+        positions,
+        route: routeManhattan,
+        weights: cheapScoreWeights,
+      }).score.total + getPenalty(positions)
     stats.cheapEvaluations += 1
     stats.cheapMs += performance.now() - evaluatedAt
     return score
@@ -198,12 +187,13 @@ export async function optimizeLayout({
 
   function evaluateFull(state: ColumnsState) {
     const positions = realizeState({ state, tablesById })
-    const routedAt = performance.now()
-    const edges = routeWithLibavoid({ avoid, schema, positions })
-    stats.routingMs.push(performance.now() - routedAt)
+    const { edges, metrics, score, ...evaluation } = evaluateLayout({
+      schema,
+      positions,
+      route: routeWithLibavoid,
+    })
+    routingMs.push(evaluation.routingMs)
     stats.fullEvaluations += 1
-    const metrics = computeMetrics({ schema, positions, edges })
-    const score = scoreMetrics(metrics)
     const displacementPenalty = getPenalty(positions)
     return {
       state,
@@ -244,13 +234,14 @@ export async function optimizeLayout({
   }
 
   const winner = polished
-  stats.totalMs = performance.now() - startedAt
   return {
     positions: winner.positions,
     edges: winner.edges,
     metrics: winner.metrics,
     score: winner.score,
     displacementPenalty: winner.displacementPenalty,
+    runtimeMs: performance.now() - startedAt,
+    routingMs,
     stats,
   }
 }

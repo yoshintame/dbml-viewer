@@ -87,7 +87,7 @@ async function main(argv: string[]) {
         score: Math.round(result.score.total),
         hard: result.metrics.hard,
         crossings: result.metrics.soft.crossings,
-        runtimeMs: Math.round(result.stats.totalMs),
+        runtimeMs: Math.round(result.runtimeMs),
         movedTables: displacement?.movedTables,
         meanDisplacement:
           displacement === undefined

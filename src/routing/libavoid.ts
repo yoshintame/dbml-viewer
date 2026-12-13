@@ -12,7 +12,7 @@ import {
 import type { Schema } from '#src/schema/index'
 
 import { routeManhattan } from './manhattan'
-import { type RoutedEdge, routingConfig } from './model'
+import { type RoutedEdge, type RouteLayout, routingConfig } from './model'
 import { simplifyPolyline } from './polyline'
 
 let loadedAvoid: Avoid | undefined
@@ -22,6 +22,11 @@ export async function loadAvoid() {
   await AvoidLib.load()
   loadedAvoid = AvoidLib.getInstance()
   return loadedAvoid
+}
+
+export function createLibavoidRouter(avoid: Avoid): RouteLayout {
+  return ({ schema, positions }) =>
+    routeWithLibavoid({ avoid, schema, positions })
 }
 
 interface RouteWithLibavoidInput {
