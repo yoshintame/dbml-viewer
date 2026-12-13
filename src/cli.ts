@@ -1,0 +1,122 @@
+import { parseArgs } from 'node:util'
+
+import { match } from 'ts-pattern'
+
+import { runBench } from '#src/bench/run'
+import {
+  getPositionsFromLayoutFile,
+  parseLayoutFile,
+  toLayoutFile,
+} from '#src/layout/index'
+import { getDisplacement, optimizeLayout } from '#src/optimizer/index'
+import { renderSvg } from '#src/render/index'
+import { loadAvoid } from '#src/routing/index'
+import { parseDbml } from '#src/schema/index'
+
+const usage = `Usage:
+  bun run src/cli.ts layout <schema.dbml> [--prev layout.json] [--seed N] [--svg out.svg] -o layout.json
+  bun run src/cli.ts bench [--only a,b] [--hola /path/to/hola-cli] [--stability a,b] [--scale 1] [--seed N]`
+
+if (import.meta.main) {
+  const exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {
+    console.error(error)
+    return 1
+  })
+  process.exit(exitCode)
+}
+
+async function main(argv: string[]) {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      out: { type: 'string', short: 'o' },
+      prev: { type: 'string' },
+      seed: { type: 'string', default: '1' },
+      svg: { type: 'string' },
+      only: { type: 'string' },
+      hola: { type: 'string' },
+      stability: { type: 'string', default: 'sakila,northwind' },
+      scale: { type: 'string', default: '1' },
+    },
+  })
+  const [command, schemaPath] = positionals
+  const seed = Number(values.seed)
+
+  return match(command)
+    .with('layout', async () => {
+      if (schemaPath === undefined || values.out === undefined) {
+        console.error(usage)
+        return 2
+      }
+      const avoid = await loadAvoid()
+      const name =
+        schemaPath
+          .split('/')
+          .at(-1)
+          ?.replace(/\.dbml$/, '') ?? 'schema'
+      const schema = parseDbml({
+        name,
+        source: await Bun.file(schemaPath).text(),
+      })
+      const previous =
+        values.prev === undefined
+          ? undefined
+          : getPositionsFromLayoutFile(
+              parseLayoutFile(await Bun.file(values.prev).text()),
+            )
+      const result = await optimizeLayout({ schema, avoid, seed, previous })
+      await Bun.write(
+        values.out,
+        `${JSON.stringify(toLayoutFile({ schema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
+      )
+      if (values.svg !== undefined)
+        await Bun.write(
+          values.svg,
+          renderSvg({
+            schema,
+            positions: result.positions,
+            edges: result.edges,
+          }),
+        )
+      const displacement =
+        previous === undefined
+          ? undefined
+          : getDisplacement({ previous, next: result.positions })
+      console.log({
+        score: Math.round(result.score.total),
+        hard: result.metrics.hard,
+        crossings: result.metrics.soft.crossings,
+        runtimeMs: Math.round(result.stats.totalMs),
+        movedTables: displacement?.movedTables,
+        meanDisplacement:
+          displacement === undefined
+            ? undefined
+            : Math.round(displacement.meanDistance),
+      })
+      return 0
+    })
+    .with('bench', async () => {
+      await runBench({
+        fixturesRoot: 'fixtures',
+        outDir: 'out',
+        avoid: await loadAvoid(),
+        seed,
+        only: values.only?.split(','),
+        holaPath: values.hola ?? process.env['HOLA_CLI'],
+        stabilityFixtures: values.stability
+          .split(',')
+          .filter((name) => name.length > 0),
+        iterationScale: Number(values.scale),
+      })
+      console.log({
+        written:
+          'out/index.html, out/metrics.html, out/metrics.md, out/keys.md',
+      })
+      return 0
+    })
+    .otherwise(() => {
+      console.error(usage)
+      return 2
+    })
+}
