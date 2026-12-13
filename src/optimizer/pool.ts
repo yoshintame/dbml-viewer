@@ -13,7 +13,9 @@ import type { Schema } from '#src/schema/index'
 
 import type { FullCandidate } from './phases'
 import {
+  evaluatePositionsJob,
   evaluateStatesJob,
+  type PositionsScore,
   runSeedJob,
   type SeedJob,
   type SeedResult,
@@ -88,25 +90,62 @@ export async function evaluateStates({
 }: EvaluateStatesInput): Promise<FullCandidate[]> {
   if (!parallel)
     return evaluateStatesJob({ job: { schema, previous, states }, avoid })
-  const batchCount = Math.min(states.length, getPoolSize())
+  return runInBatches({
+    items: states,
+    run: (batch) =>
+      enqueue((id) => ({
+        id,
+        kind: 'evaluate',
+        job: { schema, previous, states: batch },
+        profile: isProbeEnabled(),
+      })) as Promise<FullCandidate[]>,
+  })
+}
+
+interface EvaluatePositionsInput {
+  schema: Schema
+  layouts: Positions[]
+  avoid: Avoid
+  parallel: boolean
+}
+
+export async function evaluatePositions({
+  schema,
+  layouts,
+  avoid,
+  parallel,
+}: EvaluatePositionsInput): Promise<PositionsScore[]> {
+  if (!parallel)
+    return evaluatePositionsJob({ job: { schema, layouts }, avoid })
+  return runInBatches({
+    items: layouts,
+    run: (batch) =>
+      enqueue((id) => ({
+        id,
+        kind: 'evaluate-positions',
+        job: { schema, layouts: batch },
+        profile: isProbeEnabled(),
+      })) as Promise<PositionsScore[]>,
+  })
+}
+
+interface RunInBatchesInput<Item, Result> {
+  items: Item[]
+  run: (batch: Item[]) => Promise<Result[]>
+}
+
+async function runInBatches<Item, Result>({
+  items,
+  run,
+}: RunInBatchesInput<Item, Result>) {
+  const batchCount = Math.min(items.length, getPoolSize())
   const batches = Array.from({ length: batchCount }, (_, batchIndex) =>
-    states.filter((_, index) => index % batchCount === batchIndex),
+    items.filter((_, index) => index % batchCount === batchIndex),
   )
-  const results = await Promise.all(
-    batches.map(
-      (batch) =>
-        enqueue((id) => ({
-          id,
-          kind: 'evaluate',
-          job: { schema, previous, states: batch },
-          profile: isProbeEnabled(),
-        })) as Promise<FullCandidate[]>,
-    ),
-  )
-  return states.flatMap((_, index) => {
-    const candidate =
-      results[index % batchCount]?.[Math.floor(index / batchCount)]
-    return candidate === undefined ? [] : [candidate]
+  const results = await Promise.all(batches.map((batch) => run(batch)))
+  return items.flatMap((_, index) => {
+    const result = results[index % batchCount]?.[Math.floor(index / batchCount)]
+    return result === undefined ? [] : [result]
   })
 }
 

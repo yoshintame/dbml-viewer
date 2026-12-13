@@ -20,7 +20,7 @@ import { getRoutingScene, serializeRoutingScene } from './scene'
 const usage = `Usage:
   bun run profile [fixture...] [--scale 1] [--seeds 5] [--seed 1] [--inline] [--flat] [--refine-passes 3] [--cpu-prof] [--out out/profile]
   bun run profile report [tag...] [--scale 1] [--seeds 5] [--inline] [--flat] [--out out/profile]
-  bun run profile incremental <fixture> [--base layout.json] [--scale 1] [--refine-passes 3] [--skip-prev]
+  bun run profile incremental <fixture> [--base layout.json] [--scale 1] [--refine-passes 3] [--skip-prev: greedy insertion only, no --prev or fresh re-layout]
   bun run profile scene <fixture> --base layout.json [--repeat 20]`
 
 if (import.meta.main) {
@@ -112,7 +112,7 @@ async function main(argv: string[]) {
         seed: options.seed,
         iterationScale: options.iterationScale,
         refinePasses: options.refinePasses,
-        withPrevious: !values['skip-prev'],
+        withRelayouts: !values['skip-prev'],
       })
       const reportPath = join(values.out, `incremental.${name}.md`)
       await Bun.write(reportPath, `${renderIncrementalReport(report)}\n`)

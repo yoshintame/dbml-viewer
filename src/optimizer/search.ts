@@ -1,6 +1,7 @@
 import type { Avoid } from 'libavoid-js'
 
 import type { Positions } from '#src/geometry/index'
+import { evaluateLayout, type Metrics } from '#src/metrics/index'
 import { countProbe, measure } from '#src/probe/index'
 import { createLibavoidRouter } from '#src/routing/index'
 import type { Schema } from '#src/schema/index'
@@ -129,4 +130,36 @@ export function evaluateStatesJob({
     previous: job.previous,
   })
   return job.states.map((state) => evaluateFull({ context, state }))
+}
+
+export interface EvaluatePositionsJob {
+  schema: Schema
+  layouts: Positions[]
+}
+
+export interface PositionsScore {
+  total: number
+  metrics: Metrics
+}
+
+interface EvaluatePositionsJobInput {
+  job: EvaluatePositionsJob
+  avoid: Avoid
+}
+
+export function evaluatePositionsJob({
+  job,
+  avoid,
+}: EvaluatePositionsJobInput): PositionsScore[] {
+  const route = createLibavoidRouter(avoid)
+  return job.layouts.map((positions) =>
+    measure('full.eval', () => {
+      const { score, metrics } = evaluateLayout({
+        schema: job.schema,
+        positions,
+        route,
+      })
+      return { total: score.total, metrics }
+    }),
+  )
 }

@@ -11,6 +11,8 @@ import {
 import { loadAvoid } from '#src/routing/index'
 
 import {
+  evaluatePositionsJob,
+  type EvaluatePositionsJob,
   evaluateStatesJob,
   type EvaluateStatesJob,
   runSeedJob,
@@ -22,6 +24,12 @@ declare const self: Worker
 export type WorkerRequest =
   | { id: number; kind: 'seed'; job: SeedJob; profile: boolean }
   | { id: number; kind: 'evaluate'; job: EvaluateStatesJob; profile: boolean }
+  | {
+      id: number
+      kind: 'evaluate-positions'
+      job: EvaluatePositionsJob
+      profile: boolean
+    }
 
 export interface WorkerProfile {
   loadMs: number
@@ -43,6 +51,9 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
         .with({ kind: 'seed' }, ({ job }) => runSeedJob({ job, avoid }))
         .with({ kind: 'evaluate' }, ({ job }) =>
           evaluateStatesJob({ job, avoid }),
+        )
+        .with({ kind: 'evaluate-positions' }, ({ job }) =>
+          evaluatePositionsJob({ job, avoid }),
         )
         .exhaustive()
       const profile = request.profile

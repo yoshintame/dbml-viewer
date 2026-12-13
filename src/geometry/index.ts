@@ -5,7 +5,7 @@ export {
   Side,
   tableGeometry,
 } from './model'
-export { getDiagramBounds, getRectIntersectionArea } from './bounds'
+export { getBounds, getDiagramBounds, getRectIntersectionArea } from './bounds'
 export {
   type ClusterBox,
   clusterInsets,
