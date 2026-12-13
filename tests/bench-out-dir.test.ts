@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -56,6 +56,42 @@ describe('bench output directory guard', () => {
       await prepareBenchOutDir({ outDir, allowedRoot })
 
       expect(await readdir(outDir)).toEqual([benchMarkerFile])
+    })
+  })
+
+  test('refuses a path through a symlink inside the allowed root that points outside it', async () => {
+    await withTempDir(async (root) => {
+      const allowedRoot = join(root, 'out')
+      const outside = join(root, 'outside')
+      await mkdir(allowedRoot, { recursive: true })
+      await Bun.write(join(outside, 'keep', 'schema.dbml'), 'Table a {}')
+      await symlink(outside, join(allowedRoot, 'link'))
+
+      const refusal = await prepareBenchOutDir({
+        outDir: join(allowedRoot, 'link', 'keep'),
+        allowedRoot,
+      }).catch((error: unknown) => error)
+      expect(refusal).toBeInstanceOf(Error)
+      expect(
+        await Bun.file(join(outside, 'keep', 'schema.dbml')).exists(),
+      ).toBe(true)
+    })
+  })
+
+  test('accepts a new nested directory under a symlinked allowed root', async () => {
+    await withTempDir(async (root) => {
+      const realRoot = join(root, 'real-out')
+      const allowedRoot = join(root, 'out')
+      await mkdir(realRoot, { recursive: true })
+      await symlink(realRoot, allowedRoot)
+      const outDir = join(allowedRoot, 'new', 'run')
+      await Bun.write(join(realRoot, 'new', 'stale.html'), '')
+
+      await prepareBenchOutDir({ outDir, allowedRoot })
+
+      expect(await readdir(join(realRoot, 'new', 'run'))).toEqual([
+        benchMarkerFile,
+      ])
     })
   })
 })
