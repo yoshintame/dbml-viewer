@@ -66,6 +66,7 @@ export interface PinnedInsertion {
   candidates: number
   fullEvaluations: number
   relaxedClusterFrame: boolean
+  relaxedGroupFrame: boolean
 }
 
 interface InsertPinnedInput {
@@ -91,6 +92,7 @@ export async function insertPinned({
   let candidates = 0
   let fullEvaluations = 0
   let relaxedClusterFrame = false
+  let relaxedGroupFrame = false
 
   for (const tableId of tableIds) {
     const table = tablesById.get(tableId)
@@ -136,6 +138,7 @@ export async function insertPinned({
     candidates += layouts.length
     fullEvaluations += shortlisted.length
     relaxedClusterFrame = relaxedClusterFrame ? true : spots.relaxedClusterFrame
+    relaxedGroupFrame = relaxedGroupFrame ? true : spots.relaxedGroupFrame
   }
 
   if (best === undefined) throw new Error('No table to insert')
@@ -149,6 +152,7 @@ export async function insertPinned({
     candidates,
     fullEvaluations,
     relaxedClusterFrame,
+    relaxedGroupFrame,
   }
 }
 
@@ -228,6 +232,7 @@ interface GetPinnedCandidatesInput {
 interface PinnedCandidates {
   points: Point[]
   relaxedClusterFrame: boolean
+  relaxedGroupFrame: boolean
 }
 
 export function getPinnedCandidates({
@@ -283,18 +288,21 @@ export function getPinnedCandidates({
     getProbes({ anchor: rect, size }),
   )
   const tiers = [
-    { probes: anchorProbes, checkCluster: true },
-    { probes: fallbackProbes, checkCluster: true },
-    { probes: anchorProbes, checkCluster: false },
-    { probes: fallbackProbes, checkCluster: false },
+    { probes: anchorProbes, checkCluster: true, checkGroup: true },
+    { probes: fallbackProbes, checkCluster: true, checkGroup: true },
+    { probes: anchorProbes, checkCluster: false, checkGroup: true },
+    { probes: fallbackProbes, checkCluster: false, checkGroup: true },
+    { probes: anchorProbes, checkCluster: false, checkGroup: false },
+    { probes: fallbackProbes, checkCluster: false, checkGroup: false },
   ]
-  for (const { probes, checkCluster } of tiers) {
+  for (const { probes, checkCluster, checkGroup } of tiers) {
     const points = getFreePoints({ probes, obstacles, size }).filter((point) =>
       isFramePlacementValid({
         schema,
         positions: new Map(positions).set(table.id, point),
         table,
         clusterId: checkCluster ? clusterId : undefined,
+        checkGroup,
         originalGroupBoxes: groupBoxes,
         originalClusterBoxes: clusterBoxes,
       }),
@@ -303,9 +311,10 @@ export function getPinnedCandidates({
       return {
         points,
         relaxedClusterFrame: clusterId === undefined ? false : !checkCluster,
+        relaxedGroupFrame: table.groupId === undefined ? false : !checkGroup,
       }
   }
-  return { points: [], relaxedClusterFrame: false }
+  return { points: [], relaxedClusterFrame: false, relaxedGroupFrame: false }
 }
 
 interface GetAnchorsInput {
@@ -495,6 +504,7 @@ interface IsFramePlacementValidInput {
   positions: Positions
   table: Table
   clusterId: string | undefined
+  checkGroup: boolean
   originalGroupBoxes: GroupBox[]
   originalClusterBoxes: ClusterBox[]
 }
@@ -504,13 +514,16 @@ function isFramePlacementValid({
   positions,
   table,
   clusterId,
+  checkGroup,
   originalGroupBoxes,
   originalClusterBoxes,
 }: IsFramePlacementValidInput) {
   const rectsByTable = getTableRects({ schema, positions })
   const groupBoxes = getGroupBoxes({ schema, rectsByTable })
   const clusterBoxes = getClusterBoxes({ schema, rectsByTable })
-  const grownGroup = groupBoxes.find(({ group }) => group.id === table.groupId)
+  const grownGroup = checkGroup
+    ? groupBoxes.find(({ group }) => group.id === table.groupId)
+    : undefined
   const grownCluster = clusterBoxes.find(
     ({ cluster }) => cluster.id === clusterId,
   )

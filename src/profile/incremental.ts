@@ -161,7 +161,7 @@ async function insertGreedily({
   })
 
   return {
-    name: `pinned greedy insertion, ${clusters === undefined ? 're-inferred' : 'pinned'} clusters, ${prefilter ? 'cheap prefilter + top 8 full' : 'all spots full'}, ${parallel ? 'worker pool' : 'single thread'}${insertion.relaxedClusterFrame ? ', own cluster box may cover other tables' : ''}`,
+    name: `pinned greedy insertion, ${clusters === undefined ? 're-inferred' : 'pinned'} clusters, ${prefilter ? 'cheap prefilter + top 8 full' : 'all spots full'}, ${parallel ? 'worker pool' : 'single thread'}${insertion.relaxedClusterFrame ? ', own cluster box may cover other tables' : ''}${insertion.relaxedGroupFrame ? ', own group box may cover other tables' : ''}`,
     ms: performance.now() - startedAt,
     phasesMs: {
       clusters: clustersMs,

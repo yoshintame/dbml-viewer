@@ -96,4 +96,53 @@ describe('pinned insertion', () => {
     expect(pooled.positions.get('added')).toEqual(inline.positions.get('added'))
     expect(pooled.total).toBe(inline.total)
   })
+
+  test('falls back to spots whose own group box covers other tables when the group is boxed in', async () => {
+    const ring = [-400, 0, 360].flatMap((x) =>
+      [-240, 0, 200].flatMap((y) =>
+        x === 0 && y === 0 ? [] : [{ id: `ring-${x}-${y}`, x, y }],
+      ),
+    )
+    const boxedSchema = makeSchema({
+      tables: [
+        makeTable('a', 'inner'),
+        makeTable('added', 'inner'),
+        ...ring.map(({ id }) => makeTable(id)),
+      ],
+      refs: [makeRef({ id: 'added-a', from: 'added', to: 'a' })],
+      groups: [
+        {
+          id: 'inner',
+          name: 'inner',
+          tableIds: ['a', 'added'],
+          color: undefined,
+        },
+      ],
+    })
+    const boxedBase = positionsOf({
+      a: { x: 0, y: 0 },
+      ...Object.fromEntries(ring.map(({ id, x, y }) => [id, { x, y }])),
+    })
+
+    const candidates = getPinnedCandidates({
+      schema: boxedSchema,
+      positions: boxedBase,
+      table: makeTable('added', 'inner'),
+    })
+    expect(candidates.points.length).toBeGreaterThan(0)
+    expect(candidates.relaxedGroupFrame).toBe(true)
+
+    const insertion = await insertPinned({
+      schema: boxedSchema,
+      base: boxedBase,
+      tableIds: ['added'],
+      avoid: await loadAvoid(),
+      parallel: false,
+      shortlistSize: 4,
+    })
+    expect(insertion.relaxedGroupFrame).toBe(true)
+    for (const [tableId, point] of boxedBase)
+      expect(insertion.positions.get(tableId)).toEqual(point)
+    expect(insertion.metrics.hard.tableOverlaps).toBe(0)
+  }, 30_000)
 })
