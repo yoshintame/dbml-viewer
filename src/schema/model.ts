@@ -1,0 +1,44 @@
+export enum Cardinality {
+  One = 'one',
+  Many = 'many',
+}
+
+export interface Field {
+  name: string
+  type: string
+  isPrimaryKey: boolean
+}
+
+export interface Table {
+  id: string
+  name: string
+  fields: Field[]
+  groupId: string | undefined
+  headerColor: string | undefined
+}
+
+export interface RefEnd {
+  tableId: string
+  fieldIndex: number
+  cardinality: Cardinality
+}
+
+export interface Ref {
+  id: string
+  source: RefEnd
+  target: RefEnd
+}
+
+export interface Group {
+  id: string
+  name: string
+  tableIds: string[]
+  color: string | undefined
+}
+
+export interface Schema {
+  name: string
+  tables: Table[]
+  refs: Ref[]
+  groups: Group[]
+}

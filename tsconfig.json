@@ -2,6 +2,7 @@
   "extends": ["@tsconfig/strictest", "@tsconfig/bun"],
   "compilerOptions": {
     "lib": ["ES2024"],
+    "types": ["bun"],
     "target": "ES2024",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
