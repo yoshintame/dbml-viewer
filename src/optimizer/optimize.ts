@@ -35,8 +35,11 @@ export const optimizerConfig = {
   startTemperature: 400,
   endTemperature: 3,
   stabilityTemperatureScale: 0.1,
+  restartsPerStart: 1,
   topK: 8,
-  polishEvaluations: 120,
+  polishRouteBudget: 12_000,
+  minPolishEvaluations: 100,
+  maxPolishEvaluations: 400,
   displacementPerMovedTable: 300,
   displacementPerTableWidth: 150,
 }
@@ -147,9 +150,16 @@ export async function optimizeLayout({
     topCandidates.splice(0, topCandidates.length, ...merged)
   }
 
-  starts.forEach(({ name, state: startState }, startIndex) => {
+  const chains = starts.flatMap((start, startIndex) =>
+    Array.from({ length: optimizerConfig.restartsPerStart }, (_, restart) => ({
+      ...start,
+      chainSeed: seed * 7919 + startIndex * 104_729 + restart,
+    })),
+  )
+
+  chains.forEach(({ name, state: startState, chainSeed }) => {
     stats.starts.push(name)
-    const random = createRandom(seed * 7919 + startIndex)
+    const random = createRandom(chainSeed)
     let current = startState
     let currentScore = evaluateCheap(current)
     let best: Candidate = {
@@ -219,11 +229,16 @@ export async function optimizeLayout({
     candidate.total < best.total ? candidate : best,
   )
   const polishRandom = createRandom(seed * 104729 + 17)
-  for (
-    let iteration = 0;
-    iteration < optimizerConfig.polishEvaluations;
-    iteration += 1
-  ) {
+  const polishEvaluations = Math.min(
+    optimizerConfig.maxPolishEvaluations,
+    Math.max(
+      optimizerConfig.minPolishEvaluations,
+      Math.round(
+        optimizerConfig.polishRouteBudget / Math.max(1, schema.refs.length),
+      ),
+    ),
+  )
+  for (let iteration = 0; iteration < polishEvaluations; iteration += 1) {
     const proposal = evaluateFull(applyRandomMove(polished.state, polishRandom))
     if (proposal.total < polished.total) polished = proposal
   }

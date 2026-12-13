@@ -35,6 +35,9 @@ export function realizeState({
   tablesById,
 }: RealizeStateInput): Positions {
   const positions: Positions = new Map()
+  const leadingOffsetRows = Math.min(
+    ...state.macroColumns.map((macroColumn) => macroColumn[0]?.offsetRows ?? 0),
+  )
   let x = 0
 
   for (const macroColumn of state.macroColumns) {
@@ -42,7 +45,7 @@ export function realizeState({
       getBlockWidth({ block, tablesById }),
     )
     const macroWidth = Math.max(0, ...blockWidths)
-    let y = 0
+    let y = -leadingOffsetRows * tableGeometry.rowHeight
 
     macroColumn.forEach((block, blockIndex) => {
       y += block.offsetRows * tableGeometry.rowHeight
