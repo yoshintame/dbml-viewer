@@ -17,7 +17,7 @@ bun run test
 bun run typecheck
 ```
 
-`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`, the public fixtures with TableGroups; pass private fixtures here by name), `--scale 0.5` scales optimizer iterations, `--refine-passes 1` caps the refinement passes, `--hola <path>` overrides the HOLA binary (also `HOLA_CLI`; `.cache/hola/hola-cli` is picked up automatically; `--hola none` skips it), `-o <dir>` writes somewhere other than `out/` (the directory is wiped first).
+`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`, the public fixtures with TableGroups; pass private fixtures here by name), `--scale 0.5` scales optimizer iterations, `--refine-passes 1` caps the refinement passes, `--hola <path>` overrides the HOLA binary (also `HOLA_CLI`; `.cache/hola/hola-cli` is picked up automatically; `--hola none` skips it), `-o <dir>` writes somewhere other than `out/`. The directory is wiped first, so the bench refuses any directory outside `out/` that is neither new nor empty and has no `.dbml-viewer-bench` marker from an earlier bench run. `--refine-passes` takes a whole number of 0 or more and also caps the stability scenarios.
 
 Bench output, all under the gitignored `out/`:
 

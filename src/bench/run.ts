@@ -1,5 +1,3 @@
-import { mkdir, rm } from 'node:fs/promises'
-
 import type { Avoid } from 'libavoid-js'
 
 import {
@@ -23,6 +21,7 @@ import {
   Variant,
   type VariantResult,
 } from './model'
+import { prepareBenchOutDir } from './out-dir'
 import {
   writeIndex,
   writeKeys,
@@ -46,8 +45,7 @@ export async function runBench(input: RunBenchInput) {
   const fixtures = (await findFixtures(input.fixturesRoot)).filter((fixture) =>
     input.only === undefined ? true : input.only.includes(fixture.name),
   )
-  await rm(input.outDir, { recursive: true, force: true })
-  await mkdir(input.outDir, { recursive: true })
+  await prepareBenchOutDir({ outDir: input.outDir })
 
   const schemaResults: SchemaResult[] = []
   for (const fixture of fixtures) {
