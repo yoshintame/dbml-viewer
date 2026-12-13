@@ -1,46 +1,68 @@
 # dbml-viewer
 
-Prototype: deterministic ER-diagram layout for DBML schemas, evaluated against hand layouts.
+Prototype: deterministic ER-diagram layout for DBML schemas, evaluated against hand layouts made in dbdiagram.io. It answers one question before a custom DBML viewer is built: can an optimizer place tables at least as well as a person does by hand?
 
-The stack: tsconfig `@tsconfig/strictest` + `@tsconfig/bun`, type-aware oxlint (`base` + `strict` presets, with `typeCheck`) and oxfmt via `@yoshintame/ox-config`, git hooks and checks via `hk-config`, CI via `yoshintame/workflows`, `bun test`, knip and dotenvx. The seed is a `Bun.serve` hello world with one test.
+The prototype has no UI. It produces static SVGs, blind comparison pages and metric tables.
 
 ## Usage
 
 ```sh
-bun create yoshintame/template-bun-ts my-app
-cd my-app
 mise install
 bun install
-hk install --mise
-bun run dev
+bun run hola:build      # optional: builds the HOLA baseline into .cache/hola (needs clang++ and network)
+bun run bench           # every fixture x every variant -> out/
+bun run src/cli.ts layout fixtures/public/sakila.dbml -o sakila.json --svg sakila.svg
+bun run src/cli.ts layout edited.dbml --prev sakila.json -o edited.json
+bun run test
+bun run typecheck
 ```
 
-## Scripts
+`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`), `--scale 0.5` scales optimizer iterations, `--hola <path>` overrides the HOLA binary (also `HOLA_CLI`; `.cache/hola/hola-cli` is picked up automatically).
 
-| Script                                | What                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------ |
-| `bun run dev`                         | Run `src/index.ts` in watch mode with `.env.development` through dotenvx |
-| `bun run test`                        | `bun test`                                                               |
-| `bun run typecheck`                   | `tsc --noEmit` (strictest + bun combo)                                   |
-| `bun run depscheck`                   | knip (unused deps / exports), also a slow hk step                        |
-| `bun run env:encrypt` / `env:decrypt` | Encrypt or decrypt `.env.*` with dotenvx                                 |
+Bench output, all under the gitignored `out/`:
+
+| File | What |
+| --- | --- |
+| `out/index.html` | links to the per-schema comparison pages |
+| `out/<schema>/index.html`, `out/<schema>/<A..E>.svg` | blind comparison: variants side by side in a seeded shuffled order, labelled A, B, C... |
+| `out/keys.md`, `out/keys/<schema>.json` | which label is which variant; open after judging |
+| `out/metrics.html`, `out/metrics.md`, `out/metrics.json` | metrics per schema x variant, libavoid timing, stability table |
+| `out/layouts/<schema>/<variant>.json` | layout JSON of every variant |
+
+The layout JSON holds table rectangles, TableGroup boxes and the routed polyline of every ref (`{ schema, tables[], groups[], edges[{ refId, source, target, points[] }] }`).
+
+## Fixtures
+
+- `fixtures/public/`: Sakila, Chinook, Northwind and WideWorldImporters as DBML; sources and licenses are in `fixtures/public/README.md`.
+- `fixtures/private/` is gitignored. It holds work schemas; a `<name>.dbdiagram` next to `<name>.dbml` adds the hand layout from `defaultView.tablePositions` as the `hand` variant.
+
+## How it works
+
+| Module | Role |
+| --- | --- |
+| `src/schema` | `@dbml/core` -> tables, fields, refs (first field of composite FKs), TableGroups. Non-`public` tables are `schema.table`. |
+| `src/geometry` | Table = rectangle: header 32 px, one 32 px row per field, width estimated from content (min 200, max 400). Calibrated on a dbdiagram screenshot, where 1 unit = 1 px and widths were 218-316 px. Ports sit on the left and right side of a field row. |
+| `src/routing` | `libavoid-js` orthogonal routing. Every table is an obstacle; every referenced field gets a non-exclusive left and right pin, and libavoid picks the side per route. Nudging is on except `nudgeOrthogonalSegmentsConnectedToShapes`, which slides endpoints off their rows. If a connector has no valid route (tables closer than twice the buffer), routing retries with a smaller buffer, then falls back to a Manhattan route. Also has a cheap Manhattan router for the estimate stage. |
+| `src/metrics` | Hard: table overlaps, edges through a table interior, pairs of edges sharing a collinear segment (except a common tail into the same endpoint), edge ends off their field row. Soft: crossings, bends, length, bounding area and aspect ratio, foreign tables inside a group box, overlapping group boxes. Weights live in one object in `src/metrics/score.ts`. |
+| `src/render` | Static SVG (crow's-foot markers, TableGroup areas) and the HTML pages. |
+| `src/baselines` | Hand layout from `.dbdiagram`; ELK layered with TableGroups as compound nodes and fixed field ports; ELK stress per group plus lifted inter-group edges, then SPOrE overlap removal; HOLA through `tools/hola`. |
+| `src/optimizer` | Column layout optimizer, see below. |
+| `src/stability` | Schema edits (add table, add ref, rename field, delete field) and the re-layout scenarios. |
+| `src/bench`, `src/cli.ts` | Bench runner and CLI. |
+
+All variants are routed by the same libavoid setup and scored by the same metrics. The `hand` variant uses dbdiagram's table positions only: its routes come from libavoid, not from dbdiagram.
+
+### Optimizer
+
+- **State.** Every TableGroup is one contiguous block, and every ungrouped table is a block of its own. Blocks stack in macro columns. Inside a block, tables stack in columns. Tables and blocks carry a top offset in whole rows (0-8 for tables, 0-10 for blocks), which lets the search line up rows across columns. By construction, group boxes never overlap and never contain foreign tables.
+- **Start points.** ELK layered and ELK stress positions read back into column state, plus a BFS-ordered group grid.
+- **Search.** Simulated annealing per start point with seeded moves: move a table to another column or position in its block, swap tables, move or swap blocks, shift a table or block by a row, mirror a block's columns. 500 iterations per table, clamped to 4k-10k per start.
+- **Two-stage scoring.** Most iterations use the cheap estimate: Manhattan routes without obstacle avoidance, scored with the same metrics. Table hits are priced as detours there, not as hard violations. The 8 best structurally distinct candidates are then routed with libavoid and fully scored, and the best one gets a short libavoid-scored hill-climb: 12k routed edges of budget, 100-400 evaluations.
+- **Stability.** With `--prev`, the previous layout is read back into column state, new tables join their group block or the macro column of their most connected neighbour, and the score adds a displacement penalty (per moved table plus per distance). Annealing runs at a tenth of the usual temperature. Displacement is reported after median alignment, so a pure pan does not count.
+- **Determinism.** A fixed seed gives identical positions, routes and scores; a test pins this.
 
 ## Development
 
-Tools come from `mise.toml`, checks from the `hk-config` preset in `hk.pkl`. Run `mise install` and `bun install`, then `hk install --mise` once per clone for the git hooks. `hk check --all --slow` runs every check CI runs, `hk fix --all` formats and applies lint fixes.
+Tools come from `mise.toml` and checks from the `hk-config` preset in `hk.pkl`. Lint and format with `oxlint` and `oxfmt`, types with `bun run typecheck`, tests with `bun test`. Internal imports go through the `#src/*` subpath imports in `package.json`.
 
-CI is `.github/workflows/ci.yml` on top of [`yoshintame/workflows`](https://github.com/yoshintame/workflows). The project is an app (`"private": true`); to publish it as a package see [Publishing](#publishing).
-
-Internal imports go through the `#src/*` subpath imports in `package.json` (`#src/index` resolves to `./src/index.ts`), not a tsconfig `paths` alias.
-
-dotenvx keeps the private keys in `.env`, which git ignores; the encrypted `.env.*` files are meant to be committed.
-
-## Publishing
-
-The template is an app. To publish it as a single package:
-
-1. In `package.json` drop `"private": true`, set `"version": "0.0.0-development"` (semantic-release sets the real one) and add `exports`, `files`, `repository` and `publishConfig`. A package for Bun consumers can ship its sources as they are: `"exports": { ".": "./src/index.ts" }`, `"files": ["src"]`; the `#src/*` imports travel with it. Drop `src/types/reset.d.ts` and `@total-typescript/ts-reset` too: consumers type-check the shipped sources without ts-reset.
-2. Switch `hk.pkl` to the `ts-lib.pkl` preset and add the `lint:package` script it runs: `bun add -d publint @arethetypeswrong/cli`, then `"lint:package": "publint --strict && attw --pack . --profile esm-only"`. A package with a build step prepends `bun run build &&` and adds `"prepack": "bun run build"`, since the release job publishes from a clean checkout. Build it with a bundler (`tsup`, `bun build`): `tsc` leaves the `#src/*` specifiers pointing at `src`, which such a package does not ship.
-3. `bun add -d semantic-release` and add `"release": { "branches": ["main"] }` to `package.json`.
-4. On npmjs a trusted publisher can only be added to an existing package: publish the first version by hand with `version` temporarily set to it, tag that commit `vX.Y.Z`, push the tag, then add the publisher as described in [Registries and permissions](https://github.com/yoshintame/workflows#registries-and-permissions) and set the package's publishing access to require two-factor authentication and disallow tokens.
-5. Add the `release` job from the [`yoshintame/workflows` usage](https://github.com/yoshintame/workflows#usage) to `.github/workflows/ci.yml`, pinned to the same ref as `verify`, with the permissions your registry needs.
+`tools/hola/build.sh` downloads adaptagrams at a pinned commit into `.cache/hola`, compiles libvpsc, libcola, libavoid, libtopology and libdialect with clang++ (no autotools), and links `tools/hola/hola-cli.cpp`. The driver reads `N <id> <w> <h>` and `E <a> <b>` lines on stdin and writes `<id> <cx> <cy>` per node. It lays out each connected component with HOLA and packs the components in rows.

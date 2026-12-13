@@ -18,14 +18,6 @@ export function getSegmentLength({ a, b }: Segment) {
   return Math.hypot(b.x - a.x, b.y - a.y)
 }
 
-export function isHorizontal({ a, b }: Segment) {
-  return Math.abs(a.y - b.y) < geometryTolerance
-}
-
-export function isVertical({ a, b }: Segment) {
-  return Math.abs(a.x - b.x) < geometryTolerance
-}
-
 export function doesSegmentEnterRect(segment: Segment, rect: Rect) {
   const dx = segment.b.x - segment.a.x
   const dy = segment.b.y - segment.a.y
@@ -53,78 +45,6 @@ export function doesSegmentEnterRect(segment: Segment, rect: Rect) {
   return inside ? high - low > 1e-9 : false
 }
 
-export function getCrossingPoint(
-  first: Segment,
-  second: Segment,
-): Point | undefined {
-  const horizontal = isHorizontal(first)
-    ? first
-    : isHorizontal(second)
-      ? second
-      : undefined
-  const vertical = isVertical(first)
-    ? first
-    : isVertical(second)
-      ? second
-      : undefined
-  if (horizontal === undefined || vertical === undefined) return undefined
-  if (horizontal === vertical) return undefined
-
-  const x = vertical.a.x
-  const y = horizontal.a.y
-  const isInsideHorizontal = isStrictlyBetween(
-    x,
-    horizontal.a.x,
-    horizontal.b.x,
-  )
-  const isInsideVertical = isStrictlyBetween(y, vertical.a.y, vertical.b.y)
-  return isInsideHorizontal
-    ? isInsideVertical
-      ? { x, y }
-      : undefined
-    : undefined
-}
-
-export function getCollinearOverlap(
-  first: Segment,
-  second: Segment,
-): Segment | undefined {
-  const bothHorizontal = isHorizontal(first) ? isHorizontal(second) : false
-  const bothVertical = isVertical(first) ? isVertical(second) : false
-
-  if (bothHorizontal) {
-    if (Math.abs(first.a.y - second.a.y) >= geometryTolerance) return undefined
-    const start = Math.max(
-      Math.min(first.a.x, first.b.x),
-      Math.min(second.a.x, second.b.x),
-    )
-    const end = Math.min(
-      Math.max(first.a.x, first.b.x),
-      Math.max(second.a.x, second.b.x),
-    )
-    return end - start > geometryTolerance
-      ? { a: { x: start, y: first.a.y }, b: { x: end, y: first.a.y } }
-      : undefined
-  }
-
-  if (bothVertical) {
-    if (Math.abs(first.a.x - second.a.x) >= geometryTolerance) return undefined
-    const start = Math.max(
-      Math.min(first.a.y, first.b.y),
-      Math.min(second.a.y, second.b.y),
-    )
-    const end = Math.min(
-      Math.max(first.a.y, first.b.y),
-      Math.max(second.a.y, second.b.y),
-    )
-    return end - start > geometryTolerance
-      ? { a: { x: first.a.x, y: start }, b: { x: first.a.x, y: end } }
-      : undefined
-  }
-
-  return undefined
-}
-
 export function isPointOnSegment(point: Point, { a, b }: Segment) {
   const withinX =
     point.x >= Math.min(a.x, b.x) - geometryTolerance
@@ -145,10 +65,4 @@ export function isPointOnSegment(point: Point, { a, b }: Segment) {
 
 export function isSamePoint(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y) < geometryTolerance
-}
-
-function isStrictlyBetween(value: number, a: number, b: number) {
-  return value > Math.min(a, b) + geometryTolerance
-    ? value < Math.max(a, b) - geometryTolerance
-    : false
 }

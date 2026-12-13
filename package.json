@@ -9,6 +9,7 @@
   "scripts": {
     "bench": "bun run src/cli.ts bench",
     "layout": "bun run src/cli.ts layout",
+    "hola:build": "tools/hola/build.sh",
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "test": "bun test",
     "env:encrypt": "dotenvx encrypt -f .env.* -fk .env",

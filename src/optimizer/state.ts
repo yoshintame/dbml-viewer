@@ -147,25 +147,6 @@ export function getStructureKey(state: ColumnsState) {
     .join('/')
 }
 
-export function getStateKey(state: ColumnsState) {
-  const columns = state.macroColumns
-    .map((macroColumn) =>
-      macroColumn
-        .map(
-          (block) =>
-            `${block.offsetRows}:${block.columns.map((column) => column.join(',')).join('|')}`,
-        )
-        .join(';'),
-    )
-    .join('/')
-  const offsets = [...state.offsetRowsByTable]
-    .filter(([, offset]) => offset !== 0)
-    .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([tableId, offset]) => `${tableId}=${offset}`)
-    .join(',')
-  return `${columns}#${offsets}`
-}
-
 export function getBlocksForSchema(schema: Schema) {
   const groupBlocks = schema.groups
     .filter((group) => group.tableIds.length > 0)

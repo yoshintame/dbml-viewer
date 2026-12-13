@@ -103,7 +103,8 @@ async function main(argv: string[]) {
         avoid: await loadAvoid(),
         seed,
         only: values.only?.split(','),
-        holaPath: values.hola ?? process.env['HOLA_CLI'],
+        holaPath:
+          values.hola ?? process.env['HOLA_CLI'] ?? (await findLocalHola()),
         stabilityFixtures: values.stability
           .split(',')
           .filter((name) => name.length > 0),
@@ -119,4 +120,9 @@ async function main(argv: string[]) {
       console.error(usage)
       return 2
     })
+}
+
+async function findLocalHola() {
+  const localPath = '.cache/hola/hola-cli'
+  return (await Bun.file(localPath).exists()) ? localPath : undefined
 }
