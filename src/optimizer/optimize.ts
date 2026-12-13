@@ -51,6 +51,7 @@ interface OptimizeLayoutInput {
   seedCount?: number | undefined
   parallel?: boolean | undefined
   autoClusters?: boolean | undefined
+  refinePasses?: number | undefined
 }
 
 export async function optimizeLayout({
@@ -62,6 +63,7 @@ export async function optimizeLayout({
   seedCount = optimizerConfig.seedCount,
   parallel = optimizerConfig.parallelSeeds,
   autoClusters = optimizerConfig.autoClusters,
+  refinePasses = optimizerConfig.maxRefinePasses,
 }: OptimizeLayoutInput): Promise<OptimizeResult> {
   const startedAt = performance.now()
   const schema = autoClusters
@@ -102,6 +104,7 @@ export async function optimizeLayout({
     refine({
       schema,
       start: winner.best,
+      maxPasses: refinePasses,
       evaluateStates: (states) =>
         evaluateStates({
           schema,

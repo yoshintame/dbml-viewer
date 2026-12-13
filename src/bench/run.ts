@@ -39,6 +39,7 @@ export interface RunBenchInput {
   holaPath: string | undefined
   stabilityFixtures: string[]
   iterationScale: number
+  refinePasses?: number | undefined
 }
 
 export async function runBench(input: RunBenchInput) {
@@ -77,6 +78,7 @@ async function runFixture({
   holaPath,
   stabilityFixtures,
   iterationScale,
+  refinePasses,
 }: RunFixtureInput): Promise<SchemaResult> {
   const schema = parseDbml({
     name: fixture.name,
@@ -140,6 +142,7 @@ async function runFixture({
       seed,
       iterationScale,
       autoClusters,
+      refinePasses,
     })
     results.push({
       ...optimized,

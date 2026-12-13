@@ -17,7 +17,7 @@ bun run test
 bun run typecheck
 ```
 
-`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`, the public fixtures with TableGroups; pass private fixtures here by name), `--scale 0.5` scales optimizer iterations, `--hola <path>` overrides the HOLA binary (also `HOLA_CLI`; `.cache/hola/hola-cli` is picked up automatically).
+`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`, the public fixtures with TableGroups; pass private fixtures here by name), `--scale 0.5` scales optimizer iterations, `--refine-passes 1` caps the refinement passes, `--hola <path>` overrides the HOLA binary (also `HOLA_CLI`; `.cache/hola/hola-cli` is picked up automatically; `--hola none` skips it), `-o <dir>` writes somewhere other than `out/` (the directory is wiped first).
 
 Bench output, all under the gitignored `out/`:
 
@@ -33,6 +33,20 @@ Bench output, all under the gitignored `out/`:
 The layout JSON holds table rectangles, TableGroup boxes, the inferred auto-clusters with their members and boxes, and the routed polyline of every ref (`{ schema, tables[], groups[], clusters[{ id, name, groupId?, tableIds, x, y, width, height }], edges[{ refId, source, target, points[] }] }`). Only the `optimizer` variant has clusters.
 
 Bench variants: `hand` (when a `.dbdiagram` exists), `elk-layered`, `elk-stress`, `hola` (compacted, see below), `optimizer` (with auto-clusters) and `optimizer-flat` (without). Variant names appear only in the keys files.
+
+### Profiling
+
+```sh
+bun run profile sakila wide-world-importers magento   # phase breakdown per fixture -> out/profile/report.<tag>.md
+bun run profile report                                 # one report (with a scaling table) over every profile JSON of the tag
+bun run profile adventure-works --cpu-prof --seeds 1   # inline run under Bun's sampling profiler -> out/profile/cpu.<name>.<tag>.md
+bun run profile incremental magento --base out/profile/magento.s1-k5-workers.layout.json
+bun run profile scene magento --base out/profile/magento.s1-k5-workers.layout.json   # libavoid WASM vs native on one layout
+```
+
+`profile` runs every fixture in its own child process with the probes of `src/probe` on: `performance.now` spans (calls, total, max) and counters, recorded around parsing, auto-clusters, ELK start points, annealing (cheap evaluations split into realizing the state, Manhattan routes and metrics), top-K full scoring, polish, refinement, full evaluations, each libavoid pass and router stage, each metric and the worker pool (worker compute, transfer, request and response bytes). Workers send their spans back with each result, so CPU rows are summed over threads while wall rows are main-thread time. The probes are off unless the profiler turns them on and do not change results (a test pins this). Options: `--scale`, `--seeds`, `--seed`, `--inline` (no worker pool), `--flat` (no auto-clusters), `--out`. Each run also writes `<name>.<tag>.json`, the layout JSON and its SVG.
+
+`incremental` adds one table with one ref to the most referenced table and compares the `--prev` re-layout with a greedy insertion: keep every other table, try the new table in every slot of its block (or every macro-column slot when it is a block of its own), full-score the candidates with the displacement penalty, and keep the best; with the auto-clusters of the unedited schema pinned or re-inferred, with and without a cheap-score prefilter, in workers and single-threaded. `scene` dumps the routing scene of a layout (`S` shapes, `I` pins, `C` connectors, `P` router parameters) and times one libavoid pass in libavoid-js against `tools/libavoid-bench/route-scene.cpp`, built natively from the pinned adaptagrams commit by `tools/libavoid-bench/build.sh`.
 
 ## Fixtures
 
@@ -55,6 +69,7 @@ Bench variants: `hand` (when a `.dbdiagram` exists), `elk-layered`, `elk-stress`
 | `src/optimizer` | Column layout optimizer, see below. |
 | `src/stability` | Schema edits (add table, add ref, rename field, delete field) and the re-layout scenarios. |
 | `src/bench`, `src/cli.ts` | Bench runner and CLI. |
+| `src/probe`, `src/profile` | Opt-in timing probes threaded through the pipeline, and the `profile` tool: phase reports, CPU profile summaries, the incremental-insertion prototype and the routing-scene dump. |
 
 All variants are routed by the same libavoid setup and scored by the same metrics. The `hand` variant uses dbdiagram's table positions only: its routes come from libavoid, not from dbdiagram.
 

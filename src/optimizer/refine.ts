@@ -1,5 +1,10 @@
 import { getTableHeight, tableGeometry } from '#src/geometry/index'
-import { countProbe, measure, measureAsync } from '#src/probe/index'
+import {
+  countProbe,
+  measure,
+  measureAsync,
+  recordProbe,
+} from '#src/probe/index'
 import type { Schema, Table } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
@@ -26,6 +31,7 @@ interface RefineInput {
   schema: Schema
   start: FullCandidate
   evaluateStates: EvaluateStates
+  maxPasses?: number | undefined
 }
 
 export interface RefineResult {
@@ -38,6 +44,7 @@ export async function refine({
   schema,
   start,
   evaluateStates,
+  maxPasses = optimizerConfig.maxRefinePasses,
 }: RefineInput): Promise<RefineResult> {
   const routingMs: number[] = []
   const items = getRefineItems({ schema, state: start.state })
@@ -45,8 +52,9 @@ export async function refine({
   let best = start
   let passes = 0
 
-  while (passes < optimizerConfig.maxRefinePasses) {
+  while (passes < maxPasses) {
     passes += 1
+    const passStartedAt = performance.now()
     let improved = false
     for (const item of items) {
       const seen = new Set([getStructureKey(best.state)])
@@ -79,6 +87,7 @@ export async function refine({
         improved = true
       }
     }
+    recordProbe({ name: 'refine.pass', ms: performance.now() - passStartedAt })
     if (!improved) break
   }
 

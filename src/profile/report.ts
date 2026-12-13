@@ -49,6 +49,7 @@ const phaseRows: PhaseRow[] = [
   { label: '  top-K full scoring', span: 'topk.total', kind: RowKind.Cpu },
   { label: '  polish', span: 'polish.total', kind: RowKind.Cpu },
   { label: 'refinement (wall)', span: 'refine.wall', kind: RowKind.Wall },
+  { label: '  per pass', span: 'refine.pass', kind: RowKind.Wall },
   {
     label: '  slot state generation',
     span: 'refine.slot-states',
@@ -196,6 +197,7 @@ export function renderProfileReport(profiles: FixtureProfile[]) {
     '',
     renderSummary(profiles),
     '',
+    ...(profiles.length > 2 ? [renderScaling(profiles), ''] : []),
     ...profiles.flatMap((profile) => [renderFixture(profile), '']),
   ].join('\n')
 }
@@ -302,4 +304,165 @@ function formatMean(ms: number) {
 
 function seconds(ms: number) {
   return (ms / 1000).toFixed(1)
+}
+
+interface ScalingRow {
+  label: string
+  getValue: (profile: FixtureProfile) => number | undefined
+}
+
+const scalingRows: ScalingRow[] = [
+  {
+    label: 'total wall s',
+    getValue: (profile) =>
+      (profile.wallMs.parse + profile.wallMs.optimize) / 1000,
+  },
+  {
+    label: 'seed jobs wall s',
+    getValue: (profile) => getSpanTotal({ profile, span: 'seeds.wall' }) / 1000,
+  },
+  {
+    label: 'refinement wall s',
+    getValue: (profile) =>
+      getSpanTotal({ profile, span: 'refine.wall' }) / 1000,
+  },
+  {
+    label: 'cheap eval mean ms',
+    getValue: (profile) => getSpanMean({ profile, span: 'cheap.eval' }),
+  },
+  {
+    label: '  realize mean ms',
+    getValue: (profile) => getSpanMean({ profile, span: 'cheap.realize' }),
+  },
+  {
+    label: '  Manhattan mean ms',
+    getValue: (profile) => getSpanMean({ profile, span: 'cheap.route' }),
+  },
+  {
+    label: '  metrics mean ms',
+    getValue: (profile) =>
+      getSpanMean({ profile, span: 'cheap.metrics-and-score' }),
+  },
+  {
+    label: 'edges through tables mean ms',
+    getValue: (profile) =>
+      getSpanMean({ profile, span: 'metrics.edges-through-tables' }),
+  },
+  {
+    label: 'shared segments mean ms',
+    getValue: (profile) =>
+      getSpanMean({ profile, span: 'metrics.shared-segments' }),
+  },
+  {
+    label: 'crossings mean ms',
+    getValue: (profile) => getSpanMean({ profile, span: 'metrics.crossings' }),
+  },
+  {
+    label: 'affinity mean ms',
+    getValue: (profile) => getSpanMean({ profile, span: 'metrics.affinity' }),
+  },
+  {
+    label: 'table overlaps mean ms',
+    getValue: (profile) =>
+      getSpanMean({ profile, span: 'metrics.table-overlaps' }),
+  },
+  {
+    label: 'full eval mean ms',
+    getValue: (profile) => getSpanMean({ profile, span: 'full.eval' }),
+  },
+  {
+    label: 'libavoid router run mean ms',
+    getValue: (profile) =>
+      getSpanMean({ profile, span: 'libavoid.route-once' }),
+  },
+  {
+    label: '  processTransaction mean ms',
+    getValue: (profile) =>
+      getSpanMean({ profile, span: 'libavoid.process-transaction' }),
+  },
+  {
+    label: 'nudged pass share',
+    getValue: (profile) =>
+      (profile.probe.spans['libavoid.nudged-pass']?.calls ?? 0) /
+      Math.max(1, profile.probe.spans['libavoid.layout']?.calls ?? 0),
+  },
+  {
+    label: 'full evaluations',
+    getValue: (profile) => profile.stats.fullEvaluations,
+  },
+  {
+    label: 'refine evaluations',
+    getValue: (profile) => profile.stats.refine.evaluations,
+  },
+  { label: 'peak RSS MB', getValue: (profile) => profile.memory.maxRssMb },
+]
+
+function renderScaling(profiles: FixtureProfile[]) {
+  const header = `| Measure | ${profiles.map((profile) => `${profile.fixture} (${profile.tables}t/${profile.refs}r, scale ${profile.options.iterationScale})`).join(' | ')} | exponent vs tables | exponent vs refs |`
+  const rows = scalingRows.map((row) => {
+    const values = profiles.map((profile) => row.getValue(profile))
+    const fit = (getSize: (profile: FixtureProfile) => number) =>
+      formatExponent(
+        getLogSlope(
+          profiles.flatMap((profile, index) => {
+            const value = values[index]
+            return value === undefined
+              ? []
+              : [{ x: getSize(profile), y: value }]
+          }),
+        ),
+      )
+    return `| ${row.label.replaceAll('  ', '&nbsp;&nbsp;')} | ${values.map((value) => (value === undefined ? '' : formatMean(value))).join(' | ')} | ${fit((profile) => profile.tables)} | ${fit((profile) => profile.refs)} |`
+  })
+  return [
+    '## Scaling',
+    '',
+    'Exponent: least-squares slope of log(value) against log(tables) or log(refs) over these fixtures; 1 is linear, 2 quadratic.',
+    '',
+    header,
+    `|${header
+      .split('|')
+      .slice(1, -1)
+      .map((_, index) => (index === 0 ? ' --- ' : ' ---: '))
+      .join('|')}|`,
+    ...rows,
+  ].join('\n')
+}
+
+interface GetSpanInput {
+  profile: FixtureProfile
+  span: string
+}
+
+function getSpanTotal({ profile, span }: GetSpanInput) {
+  return profile.probe.spans[span]?.ms ?? 0
+}
+
+function getSpanMean({ profile, span }: GetSpanInput) {
+  const entry = profile.probe.spans[span]
+  return entry === undefined ? undefined : entry.ms / Math.max(1, entry.calls)
+}
+
+interface SizedValue {
+  x: number
+  y: number
+}
+
+function getLogSlope(points: SizedValue[]) {
+  const logs = points
+    .filter(({ x, y }) => (x > 0 ? y > 0 : false))
+    .map(({ x, y }) => ({ x: Math.log(x), y: Math.log(y) }))
+  if (logs.length < 2) return undefined
+  const meanX = logs.reduce((sum, { x }) => sum + x, 0) / logs.length
+  const meanY = logs.reduce((sum, { y }) => sum + y, 0) / logs.length
+  const covariance = logs.reduce(
+    (sum, { x, y }) => sum + (x - meanX) * (y - meanY),
+    0,
+  )
+  const variance = logs.reduce((sum, { x }) => sum + (x - meanX) ** 2, 0)
+  return variance === 0 ? undefined : covariance / variance
+}
+
+function formatExponent(slope: number | undefined) {
+  return slope === undefined ? '' : slope.toFixed(2)
 }

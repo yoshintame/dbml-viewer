@@ -75,8 +75,13 @@ export function summarizeCpuProfile({
     }))
     .filter(({ name }) => !isRootFrame(name))
 
+  const wasmMs = functions
+    .filter(({ name }) => name.includes('wasm-function'))
+    .reduce((sum, { selfMs }) => sum + selfMs, 0)
+
   return {
     sampledMs,
+    wasmMs,
     bySelf: functions.toSorted((a, b) => b.selfMs - a.selfMs).slice(0, limit),
     byTotal: inclusive
       .toSorted((a, b) => b.totalMs - a.totalMs)
@@ -118,7 +123,7 @@ export function renderCpuSummary({ title, summary }: RenderCpuSummaryInput) {
   return [
     `## CPU profile: ${title}`,
     '',
-    `Sampled ${Math.round(summary.sampledMs)} ms on the main thread.`,
+    `Sampled ${Math.round(summary.sampledMs)} ms on the main thread; ${Math.round(summary.wasmMs)} ms (${percent(summary.wasmMs, summary.sampledMs)}%) self time inside WASM functions (libavoid-js), the rest in JS.`,
     '',
     '### By self time',
     '',

@@ -20,6 +20,7 @@ export interface ProfileOptions {
   seedCount: number
   parallel: boolean
   autoClusters: boolean
+  refinePasses: number
 }
 
 export interface FixtureProfile {
@@ -68,6 +69,7 @@ export async function profileFixture({
     seedCount: options.seedCount,
     parallel: options.parallel,
     autoClusters: options.autoClusters,
+    refinePasses: options.refinePasses,
   })
   const optimizeMs = performance.now() - optimizedAt
   const probe = getProbeSnapshot()

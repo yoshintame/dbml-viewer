@@ -15,7 +15,7 @@ import { parseDbml } from '#src/schema/index'
 
 const usage = `Usage:
   bun run src/cli.ts layout <schema.dbml> [--prev layout.json] [--seed N] [--svg out.svg] -o layout.json
-  bun run src/cli.ts bench [--only a,b] [--hola /path/to/hola-cli] [--stability a,b] [--scale 1] [--seed N]`
+  bun run src/cli.ts bench [--only a,b] [--hola /path/to/hola-cli|none] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
 
 if (import.meta.main) {
   const exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {
@@ -38,6 +38,7 @@ async function main(argv: string[]) {
       hola: { type: 'string' },
       stability: { type: 'string', default: 'sakila,northwind' },
       scale: { type: 'string', default: '1' },
+      'refine-passes': { type: 'string' },
     },
   })
   const [command, schemaPath] = positionals
@@ -100,16 +101,24 @@ async function main(argv: string[]) {
     .with('bench', async () => {
       await runBench({
         fixturesRoot: 'fixtures',
-        outDir: 'out',
+        outDir: values.out ?? 'out',
         avoid: await loadAvoid(),
         seed,
         only: values.only?.split(','),
         holaPath:
-          values.hola ?? process.env['HOLA_CLI'] ?? (await findLocalHola()),
+          values.hola === 'none'
+            ? undefined
+            : (values.hola ??
+              process.env['HOLA_CLI'] ??
+              (await findLocalHola())),
         stabilityFixtures: values.stability
           .split(',')
           .filter((name) => name.length > 0),
         iterationScale: Number(values.scale),
+        refinePasses:
+          values['refine-passes'] === undefined
+            ? undefined
+            : Number(values['refine-passes']),
       })
       console.log({
         written:
