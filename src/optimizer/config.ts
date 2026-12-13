@@ -17,3 +17,7 @@ export const optimizerConfig = {
   autoClusters: true,
   maxRefinePasses: 3,
 }
+
+export function parseRefinePasses(value: string) {
+  return /^\d+$/.test(value) ? Number(value) : undefined
+}

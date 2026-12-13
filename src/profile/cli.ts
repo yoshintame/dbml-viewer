@@ -6,7 +6,7 @@ import { match } from 'ts-pattern'
 
 import { findFixtures } from '#src/bench/index'
 import { getPositionsFromLayoutFile, parseLayoutFile } from '#src/layout/index'
-import { optimizeLayout } from '#src/optimizer/index'
+import { optimizeLayout, parseRefinePasses } from '#src/optimizer/index'
 import { loadAvoid } from '#src/routing/index'
 import { parseDbml } from '#src/schema/index'
 
@@ -55,13 +55,18 @@ async function main(argv: string[]) {
     return 0
   }
   const [command, ...rest] = positionals
+  const refinePasses = parseRefinePasses(values['refine-passes'])
+  if (refinePasses === undefined) {
+    console.error(usage)
+    return 2
+  }
   const options: ProfileOptions = {
     seed: Number(values.seed),
     iterationScale: Number(values.scale),
     seedCount: Number(values.seeds),
     parallel: values['cpu-prof'] ? false : !values.inline,
     autoClusters: !values.flat,
-    refinePasses: Number(values['refine-passes']),
+    refinePasses,
   }
   const tag = getRunTag(options)
   await mkdir(values.out, { recursive: true })

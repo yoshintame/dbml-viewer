@@ -46,6 +46,8 @@ export async function refine({
   evaluateStates,
   maxPasses = optimizerConfig.maxRefinePasses,
 }: RefineInput): Promise<RefineResult> {
+  if (!Number.isInteger(maxPasses) || maxPasses < 0)
+    throw new Error(`Invalid refinement pass cap ${maxPasses}`)
   const routingMs: number[] = []
   const items = getRefineItems({ schema, state: start.state })
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]))

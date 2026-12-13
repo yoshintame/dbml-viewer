@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { match } from 'ts-pattern'
@@ -8,7 +9,12 @@ import {
   parseLayoutFile,
   toLayoutFile,
 } from '#src/layout/index'
-import { getDisplacement, optimizeLayout } from '#src/optimizer/index'
+import {
+  getDisplacement,
+  optimizeLayout,
+  optimizerConfig,
+  parseRefinePasses,
+} from '#src/optimizer/index'
 import { renderSvg } from '#src/render/index'
 import { loadAvoid } from '#src/routing/index'
 import { parseDbml } from '#src/schema/index'
@@ -38,7 +44,10 @@ async function main(argv: string[]) {
       hola: { type: 'string' },
       stability: { type: 'string', default: 'sakila,northwind' },
       scale: { type: 'string', default: '1' },
-      'refine-passes': { type: 'string' },
+      'refine-passes': {
+        type: 'string',
+        default: String(optimizerConfig.maxRefinePasses),
+      },
     },
   })
   const [command, schemaPath] = positionals
@@ -99,9 +108,15 @@ async function main(argv: string[]) {
       return 0
     })
     .with('bench', async () => {
+      const refinePasses = parseRefinePasses(values['refine-passes'])
+      if (refinePasses === undefined) {
+        console.error(usage)
+        return 2
+      }
+      const outDir = values.out ?? 'out'
       await runBench({
         fixturesRoot: 'fixtures',
-        outDir: values.out ?? 'out',
+        outDir,
         avoid: await loadAvoid(),
         seed,
         only: values.only?.split(','),
@@ -115,14 +130,12 @@ async function main(argv: string[]) {
           .split(',')
           .filter((name) => name.length > 0),
         iterationScale: Number(values.scale),
-        refinePasses:
-          values['refine-passes'] === undefined
-            ? undefined
-            : Number(values['refine-passes']),
+        refinePasses,
       })
       console.log({
-        written:
-          'out/index.html, out/metrics.html, out/metrics.md, out/keys.md',
+        written: ['index.html', 'metrics.html', 'metrics.md', 'keys.md']
+          .map((file) => join(outDir, file))
+          .join(', '),
       })
       return 0
     })
