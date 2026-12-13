@@ -4,7 +4,11 @@ import type { Schema, Table } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
 import { getDisplacement } from './displacement'
-import { getGroupGridState, getStateFromPositions } from './start'
+import {
+  getGroupGridState,
+  getStateFromPositions,
+  OffsetReading,
+} from './start'
 import {
   type Block,
   type BlockLevel,
@@ -58,11 +62,19 @@ async function getFreshStarts(schema: Schema): Promise<StartState[]> {
   return [
     {
       name: 'elk-layered',
-      state: getStateFromPositions({ schema, positions: layered }),
+      state: getStateFromPositions({
+        schema,
+        positions: layered,
+        offsetReading: OffsetReading.WholeRows,
+      }),
     },
     {
       name: 'elk-stress',
-      state: getStateFromPositions({ schema, positions: stress }),
+      state: getStateFromPositions({
+        schema,
+        positions: stress,
+        offsetReading: OffsetReading.WholeRows,
+      }),
     },
     { name: 'group-grid', state: getGroupGridState(schema) },
   ]

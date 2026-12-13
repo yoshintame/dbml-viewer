@@ -1,3 +1,5 @@
+import { match } from 'ts-pattern'
+
 import {
   getTableHeight,
   getTableWidth,
@@ -21,6 +23,11 @@ import {
   rootSpacing,
 } from './state'
 
+export enum OffsetReading {
+  Exact = 'exact',
+  WholeRows = 'whole-rows',
+}
+
 interface PlacedTable {
   id: string
   x: number
@@ -41,27 +48,35 @@ interface ReadContext {
   tablesById: Map<string, Table>
   positions: Positions
   offsetRowsByTable: Map<string, number>
+  offsetReading: OffsetReading
 }
 
 interface GetStateFromPositionsInput {
   schema: Schema
   positions: Positions
+  offsetReading?: OffsetReading
 }
 
 export function getStateFromPositions({
   schema,
   positions,
+  offsetReading = OffsetReading.Exact,
 }: GetStateFromPositionsInput): ColumnsState {
   const context: ReadContext = {
     tablesById: new Map(schema.tables.map((table) => [table.id, table])),
     positions,
     offsetRowsByTable: new Map(),
+    offsetReading,
   }
   const placed = getBlocksForSchema(schema).flatMap(
     (spec) => readBlock({ spec, context }) ?? [],
   )
   return {
-    macroColumns: arrangeIntoMacroColumns({ placed, spacing: rootSpacing }),
+    macroColumns: arrangeIntoMacroColumns({
+      placed,
+      spacing: rootSpacing,
+      offsetReading,
+    }),
     offsetRowsByTable: context.offsetRowsByTable,
   }
 }
@@ -85,6 +100,7 @@ function readBlock({ spec, context }: ReadBlockInput): PlacedBlock | undefined {
         macroColumns: arrangeIntoMacroColumns({
           placed: children,
           spacing: innerSpacing,
+          offsetReading: context.offsetReading,
         }),
         offsetRows: 0,
       },
@@ -117,7 +133,10 @@ function readBlock({ spec, context }: ReadBlockInput): PlacedBlock | undefined {
           : previous.y + previous.height + columnSpacing.tableGap
       context.offsetRowsByTable.set(
         member.id,
-        toOffsetRows(member.y - expectedY),
+        toOffsetRows({
+          distance: member.y - expectedY,
+          offsetReading: context.offsetReading,
+        }),
       )
     })
 
@@ -145,11 +164,13 @@ function readBlock({ spec, context }: ReadBlockInput): PlacedBlock | undefined {
 interface ArrangeIntoMacroColumnsInput {
   placed: PlacedBlock[]
   spacing: LevelSpacing
+  offsetReading: OffsetReading
 }
 
 function arrangeIntoMacroColumns({
   placed,
   spacing,
+  offsetReading,
 }: ArrangeIntoMacroColumnsInput): Block[][] {
   const macroColumns: PlacedBlock[][] = []
   for (const item of placed.toSorted((a, b) => a.left - b.left)) {
@@ -172,7 +193,13 @@ function arrangeIntoMacroColumns({
       const previous = sorted[index - 1]
       const expectedTop =
         previous === undefined ? levelTop : previous.bottom + spacing.blockGap
-      return { ...item.block, offsetRows: toOffsetRows(item.top - expectedTop) }
+      return {
+        ...item.block,
+        offsetRows: toOffsetRows({
+          distance: item.top - expectedTop,
+          offsetReading,
+        }),
+      }
     })
   })
 }
@@ -204,11 +231,19 @@ function clusterIntoColumns(members: PlacedTable[]) {
   return columns.map((column) => column.toSorted((a, b) => a.y - b.y))
 }
 
-function toOffsetRows(distance: number) {
-  return Math.min(
-    maxOffsetRows,
-    Math.max(0, Math.round(distance / tableGeometry.rowHeight)),
-  )
+interface ToOffsetRowsInput {
+  distance: number
+  offsetReading: OffsetReading
+}
+
+function toOffsetRows({ distance, offsetReading }: ToOffsetRowsInput) {
+  const rows = Math.max(0, distance / tableGeometry.rowHeight)
+  return match(offsetReading)
+    .with(OffsetReading.Exact, () => rows)
+    .with(OffsetReading.WholeRows, () =>
+      Math.min(maxOffsetRows, Math.round(rows)),
+    )
+    .exhaustive()
 }
 
 export function getGroupGridState(schema: Schema): ColumnsState {

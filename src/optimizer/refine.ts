@@ -1,5 +1,5 @@
 import { getTableHeight, tableGeometry } from '#src/geometry/index'
-import type { Schema } from '#src/schema/index'
+import type { Schema, Table } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
 import type { FullCandidate } from './phases'
@@ -11,7 +11,6 @@ import {
   getLevels,
   getStructureKey,
   getTableBlocks,
-  maxOffsetRows,
 } from './state'
 
 type RefineItem =
@@ -41,15 +40,7 @@ export async function refine({
 }: RefineInput): Promise<RefineResult> {
   const routingMs: number[] = []
   const items = getRefineItems({ schema, state: start.state })
-  const rowsByTable = new Map(
-    schema.tables.map((table) => [
-      table.id,
-      Math.round(
-        (getTableHeight(table) + columnSpacing.tableGap) /
-          tableGeometry.rowHeight,
-      ),
-    ]),
-  )
+  const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
   let best = start
   let passes = 0
 
@@ -61,7 +52,7 @@ export async function refine({
       const states = getSlotStates({
         state: best.state,
         item,
-        rowsByTable,
+        tablesById,
       }).filter((state) => {
         const key = getStructureKey(state)
         if (seen.has(key)) return false
@@ -131,15 +122,15 @@ function getRefineItems({ schema, state }: GetRefineItemsInput): RefineItem[] {
 interface GetSlotStatesInput {
   state: ColumnsState
   item: RefineItem
-  rowsByTable: Map<string, number>
+  tablesById: Map<string, Table>
 }
 
-function getSlotStates({ state, item, rowsByTable }: GetSlotStatesInput) {
+function getSlotStates({ state, item, tablesById }: GetSlotStatesInput) {
   return item.kind === 'table'
     ? getTableSlotStates({
         state,
         tableId: item.tableId,
-        tableRows: rowsByTable.get(item.tableId) ?? 0,
+        tablesById,
       })
     : getBlockSlotStates({ state, blockId: item.blockId })
 }
@@ -147,13 +138,13 @@ function getSlotStates({ state, item, rowsByTable }: GetSlotStatesInput) {
 interface GetTableSlotStatesInput {
   state: ColumnsState
   tableId: string
-  tableRows: number
+  tablesById: Map<string, Table>
 }
 
 function getTableSlotStates({
   state,
   tableId,
-  tableRows,
+  tablesById,
 }: GetTableSlotStatesInput) {
   const block = getTableBlocks(state).find((candidate) =>
     candidate.columns.some((column) => column.includes(tableId)),
@@ -177,7 +168,7 @@ function getTableSlotStates({
           tableId,
           targetIndex,
           slot,
-          tableRows,
+          tablesById,
         }),
       )
     },
@@ -225,17 +216,23 @@ interface ReinsertTableInput {
   tableId: string
   targetIndex: number
   slot: number
-  tableRows: number
+  tablesById: Map<string, Table>
 }
 
-function reinsertTable({
+export function reinsertTable({
   state,
   blockId,
   tableId,
   targetIndex,
   slot,
-  tableRows,
+  tablesById,
 }: ReinsertTableInput) {
+  const table = tablesById.get(tableId)
+  const tableRows =
+    table === undefined
+      ? 0
+      : (getTableHeight(table) + columnSpacing.tableGap) /
+        tableGeometry.rowHeight
   const next = cloneState(state)
   const block = getTableBlocks(next).find(
     (candidate) => candidate.id === blockId,
@@ -251,10 +248,7 @@ function reinsertTable({
     if (follower !== undefined)
       offsets.set(
         follower,
-        Math.min(
-          maxOffsetRows,
-          (offsets.get(follower) ?? 0) + ownOffset + tableRows,
-        ),
+        (offsets.get(follower) ?? 0) + ownOffset + tableRows,
       )
     return column.filter((id) => id !== tableId)
   })
