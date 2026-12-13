@@ -94,7 +94,7 @@ describe('stability', () => {
     60_000,
   )
 
-  test('adding a table moves at most two pre-existing tables, while a fresh re-layout moves most of them', async () => {
+  test('adding a table moves at most two pre-existing tables, while a fresh re-layout with the same seed moves most of them', async () => {
     const schema = await loadFixture('sakila')
     const avoid = await loadAvoid()
     const base = await optimizeLayout({
@@ -114,7 +114,7 @@ describe('stability', () => {
     const fresh = await optimizeLayout({
       schema: edited,
       avoid,
-      seed: 2,
+      seed: 1,
       iterationScale: quick,
     })
 

@@ -158,6 +158,7 @@ function getMetricsNotes({ schemaResults, holaPath }: GetMetricsNotesInput) {
     'Rows are labelled like the comparison pages. Which label is which variant is only in keys.md and keys/<schema>.json.',
     'Hard metrics (target 0): overlaps, through (edge segment inside a table), shared (pairs of edges with collinear overlap not at a common endpoint), off-row (edge ends not on their field row).',
     'Score: weighted sum, lower is better (weights in src/metrics/score.ts).',
+    'Stability: prev = optimizer re-layout of the edited schema from the base layout; fresh = re-layout of the edited schema from scratch with the same seed; seed+1 = the unedited schema laid out with the next seed, i.e. the displacement caused by the seed alone.',
     `libavoid: ${routingCalls.length} routing calls, mean ${(totalRoutingMs / Math.max(1, routingCalls.length)).toFixed(1)} ms per call, ${(totalRoutingMs / Math.max(1, totalRoutes)).toFixed(3)} ms per route.`,
     holaPath === undefined
       ? 'HOLA: not available (no binary configured).'
@@ -213,9 +214,11 @@ function getStabilityTable(schemaResults: SchemaResult[]): PageTable {
       'mean (fresh)',
       'max (fresh)',
       'score (fresh)',
+      'moved (seed+1)',
+      'mean (seed+1)',
     ],
     rows: schemaResults.flatMap(({ fixture, stability }) =>
-      (stability ?? []).map((result) => [
+      (stability?.scenarios ?? []).map((result) => [
         fixture.name,
         result.edit,
         String(result.withPrevious.movedTables),
@@ -226,6 +229,8 @@ function getStabilityTable(schemaResults: SchemaResult[]): PageTable {
         result.fresh.meanDistance.toFixed(0),
         result.fresh.maxDistance.toFixed(0),
         String(Math.round(result.scoreFresh)),
+        String(stability?.seedSpread.movedTables ?? ''),
+        stability?.seedSpread.meanDistance.toFixed(0) ?? '',
       ]),
     ),
   }
@@ -243,13 +248,19 @@ function getMetricsJson(schemaResults: SchemaResult[]) {
       soft: result.metrics.soft,
       score: result.score,
     })),
-    stability: stability?.map((result) => ({
-      edit: result.edit,
-      withPrevious: serializeDisplacement(result.withPrevious),
-      fresh: serializeDisplacement(result.fresh),
-      scoreWithPrevious: result.scoreWithPrevious,
-      scoreFresh: result.scoreFresh,
-    })),
+    stability:
+      stability === undefined
+        ? undefined
+        : {
+            seedSpread: serializeDisplacement(stability.seedSpread),
+            scenarios: stability.scenarios.map((result) => ({
+              edit: result.edit,
+              withPrevious: serializeDisplacement(result.withPrevious),
+              fresh: serializeDisplacement(result.fresh),
+              scoreWithPrevious: result.scoreWithPrevious,
+              scoreFresh: result.scoreFresh,
+            })),
+          },
   }))
 }
 

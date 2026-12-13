@@ -1,6 +1,6 @@
 import type { EvaluatedLayout } from '#src/metrics/index'
 import type { Schema } from '#src/schema/index'
-import type { StabilityResult } from '#src/stability/index'
+import type { StabilityReport } from '#src/stability/index'
 
 import type { Fixture } from './fixtures'
 
@@ -26,5 +26,5 @@ export interface SchemaResult {
   fixture: Fixture
   schema: Schema
   labelled: LabelledResult[]
-  stability: StabilityResult[] | undefined
+  stability: StabilityReport | undefined
 }
