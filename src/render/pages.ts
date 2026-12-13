@@ -100,11 +100,15 @@ svg.addEventListener('pointerdown', (event) => {
 })
 svg.addEventListener('pointermove', (event) => {
   if (grabbed === undefined) return
+  if (event.buttons === 0) { grabbed = undefined; return }
   const current = toDiagram(event)
   box = [box[0] - (current.x - grabbed.x), box[1] - (current.y - grabbed.y), box[2], box[3]]
   apply()
 })
-svg.addEventListener('pointerup', () => { grabbed = undefined })
+const release = () => { grabbed = undefined }
+svg.addEventListener('pointerup', release)
+svg.addEventListener('pointercancel', release)
+svg.addEventListener('lostpointercapture', release)
 svg.addEventListener('dblclick', () => { box = [...initial]; apply() })
 </script>
 </body>
