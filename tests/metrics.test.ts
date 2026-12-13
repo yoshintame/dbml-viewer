@@ -478,6 +478,7 @@ describe('score', () => {
         aspectRatio: 1.6,
         groupForeignTables: 0,
         groupOverlaps: 0,
+        affinity: 1.5,
       },
     }
 
@@ -489,12 +490,14 @@ describe('score', () => {
       area: 2 * scoreWeights.areaPerTableArea,
       aspect: 0,
       groups: 0,
+      affinity: 1.5 * scoreWeights.affinityPerCell,
       total:
         scoreWeights.tableOverlap +
         2 * scoreWeights.crossing +
         3 * scoreWeights.bend +
         2 * scoreWeights.lengthPerTableWidth +
-        2 * scoreWeights.areaPerTableArea,
+        2 * scoreWeights.areaPerTableArea +
+        1.5 * scoreWeights.affinityPerCell,
     })
   })
 })

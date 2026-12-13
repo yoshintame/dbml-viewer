@@ -62,6 +62,10 @@ const metricColumns: MetricColumn[] = [
     label: 'grp overlap',
     format: ({ metrics }) => String(metrics.soft.groupOverlaps),
   },
+  {
+    label: 'affinity',
+    format: ({ metrics }) => metrics.soft.affinity.toFixed(1),
+  },
   { label: 'score', format: ({ score }) => String(Math.round(score.total)) },
 ]
 

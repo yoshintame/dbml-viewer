@@ -15,6 +15,7 @@ export const scoreWeights = {
   targetAspectRatio: 1.6,
   groupForeignTable: 1500,
   groupOverlap: 1500,
+  affinityPerCell: 60,
 }
 
 export type ScoreWeights = typeof scoreWeights
@@ -33,6 +34,7 @@ export interface ScoreBreakdown {
   area: number
   aspect: number
   groups: number
+  affinity: number
   total: number
 }
 
@@ -65,6 +67,7 @@ export function scoreMetrics({
   const groups =
     soft.groupForeignTables * weights.groupForeignTable +
     soft.groupOverlaps * weights.groupOverlap
+  const affinity = soft.affinity * weights.affinityPerCell
 
   return {
     hard: hardScore,
@@ -74,6 +77,15 @@ export function scoreMetrics({
     area,
     aspect,
     groups,
-    total: hardScore + crossings + bends + length + area + aspect + groups,
+    affinity,
+    total:
+      hardScore +
+      crossings +
+      bends +
+      length +
+      area +
+      aspect +
+      groups +
+      affinity,
   }
 }

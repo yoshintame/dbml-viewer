@@ -19,6 +19,8 @@ import {
 import type { RoutedEdge } from '#src/routing/index'
 import type { RefEnd, Schema } from '#src/schema/index'
 
+import { getAffinityDistance } from './affinity'
+
 export interface HardMetrics {
   tableOverlaps: number
   edgesThroughTables: number
@@ -37,6 +39,7 @@ export interface SoftMetrics {
   aspectRatio: number
   groupForeignTables: number
   groupOverlaps: number
+  affinity: number
 }
 
 export interface Metrics {
@@ -102,6 +105,7 @@ export function computeMetrics({
         0,
       ),
       groupOverlaps: countTableOverlaps(groupBoxes.map(({ box }) => box)),
+      affinity: getAffinityDistance({ schema, rectsByTable }),
     },
   }
 }
