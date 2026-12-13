@@ -2,7 +2,9 @@ import { type Avoid, AvoidLib } from 'libavoid-js'
 
 import {
   getFieldRowOffset,
+  getSegments,
   getTableRects,
+  isAxisAligned,
   type Point,
   type Positions,
   Side,
@@ -191,11 +193,5 @@ function routeOnce({
 }
 
 function isOrthogonal(points: Point[]) {
-  return points.slice(1).every((point, index) => {
-    const previous = points[index]
-    if (previous === undefined) return true
-    return Math.abs(previous.x - point.x) < 0.5
-      ? true
-      : Math.abs(previous.y - point.y) < 0.5
-  })
+  return getSegments(points).every((segment) => isAxisAligned(segment))
 }

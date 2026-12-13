@@ -1,4 +1,4 @@
-import type { Point, Rect } from '#src/geometry/index'
+import type { Point, Rect } from './model'
 
 export interface Segment {
   a: Point
@@ -65,4 +65,24 @@ export function isPointOnSegment(point: Point, { a, b }: Segment) {
 
 export function isSamePoint(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y) < geometryTolerance
+}
+
+export function isCollinear(a: Point, b: Point, c: Point) {
+  const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+  return (
+    Math.abs(cross) / Math.max(getSegmentLength({ a, b: c }), 1) <
+    geometryTolerance
+  )
+}
+
+export function isHorizontal({ a, b }: Segment) {
+  return Math.abs(a.y - b.y) < geometryTolerance
+}
+
+export function isVertical({ a, b }: Segment) {
+  return Math.abs(a.x - b.x) < geometryTolerance
+}
+
+export function isAxisAligned(segment: Segment) {
+  return isHorizontal(segment) ? true : isVertical(segment)
 }

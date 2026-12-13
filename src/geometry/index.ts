@@ -16,3 +16,16 @@ export {
   getTableRects,
   getTableWidth,
 } from './tables'
+export {
+  doesSegmentEnterRect,
+  geometryTolerance,
+  getSegmentLength,
+  getSegments,
+  isAxisAligned,
+  isCollinear,
+  isHorizontal,
+  isPointOnSegment,
+  isSamePoint,
+  isVertical,
+  type Segment,
+} from './segments'

@@ -11,4 +11,3 @@ export {
   scoreMetrics,
   scoreWeights,
 } from './score'
-export { getSegments, type Segment } from './segments'

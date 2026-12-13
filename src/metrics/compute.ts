@@ -1,26 +1,25 @@
 import {
+  doesSegmentEnterRect,
+  geometryTolerance,
   getBounds,
   getFieldRowOffset,
   getGroupBox,
   getRectIntersectionArea,
+  getSegmentLength,
+  getSegments,
   getTableRects,
+  isHorizontal,
+  isPointOnSegment,
+  isSamePoint,
+  isVertical,
   type Point,
   type Positions,
   type Rect,
+  type Segment,
   tableGeometry,
 } from '#src/geometry/index'
 import type { RoutedEdge } from '#src/routing/index'
 import type { RefEnd, Schema } from '#src/schema/index'
-
-import {
-  doesSegmentEnterRect,
-  geometryTolerance,
-  getSegmentLength,
-  getSegments,
-  isPointOnSegment,
-  isSamePoint,
-  type Segment,
-} from './segments'
 
 export interface HardMetrics {
   tableOverlaps: number
@@ -170,15 +169,16 @@ function getAxisSegments(segmentsByEdge: Segment[][]) {
   const horizontal: AxisSegment[] = []
   const vertical: AxisSegment[] = []
   segmentsByEdge.forEach((segments, edgeIndex) => {
-    for (const { a, b } of segments) {
-      if (Math.abs(a.y - b.y) < geometryTolerance)
+    for (const segment of segments) {
+      const { a, b } = segment
+      if (isHorizontal(segment))
         horizontal.push({
           edgeIndex,
           fixed: a.y,
           start: Math.min(a.x, b.x),
           end: Math.max(a.x, b.x),
         })
-      else if (Math.abs(a.x - b.x) < geometryTolerance)
+      else if (isVertical(segment))
         vertical.push({
           edgeIndex,
           fixed: a.x,
