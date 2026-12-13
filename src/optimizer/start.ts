@@ -1,7 +1,7 @@
 import {
-  getBlockInsets,
   getTableHeight,
   getTableWidth,
+  groupInsets,
   type Point,
   type Positions,
   tableGeometry,
@@ -10,9 +10,14 @@ import type { Schema, Table } from '#src/schema/index'
 
 import {
   type Block,
+  type BlockSpec,
   columnSpacing,
   type ColumnsState,
   getBlocksForSchema,
+  getFrameInsets,
+  innerSpacing,
+  type LevelSpacing,
+  rootSpacing,
 } from './state'
 
 const maxDerivedOffsetRows = 24
@@ -25,6 +30,20 @@ interface PlacedTable {
   height: number
 }
 
+interface PlacedBlock {
+  block: Block
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+interface ReadContext {
+  tablesById: Map<string, Table>
+  positions: Positions
+  offsetRowsByTable: Map<string, number>
+}
+
 interface GetStateFromPositionsInput {
   schema: Schema
   positions: Positions
@@ -34,86 +53,129 @@ export function getStateFromPositions({
   schema,
   positions,
 }: GetStateFromPositionsInput): ColumnsState {
-  const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
-  const offsetRowsByTable = new Map<string, number>()
+  const context: ReadContext = {
+    tablesById: new Map(schema.tables.map((table) => [table.id, table])),
+    positions,
+    offsetRowsByTable: new Map(),
+  }
+  const placed = getBlocksForSchema(schema).flatMap(
+    (spec) => readBlock({ spec, context }) ?? [],
+  )
+  return {
+    macroColumns: arrangeIntoMacroColumns({ placed, spacing: rootSpacing }),
+    offsetRowsByTable: context.offsetRowsByTable,
+  }
+}
 
-  const placedBlocks = getBlocksForSchema(schema).flatMap((blockSpec) => {
-    const members = blockSpec.tableIds.flatMap((tableId) => {
-      const position = positions.get(tableId)
-      const table = tablesById.get(tableId)
-      return position === undefined || table === undefined
-        ? []
-        : [getPlacedTable({ table, position })]
-    })
-    if (members.length === 0) return []
+interface ReadBlockInput {
+  spec: BlockSpec
+  context: ReadContext
+}
 
-    const columns = clusterIntoColumns(members)
-    const contentTop = Math.min(...members.map((member) => member.y))
-    for (const column of columns) {
-      column.forEach((member, index) => {
-        const previous = column[index - 1]
-        const expectedY =
-          previous === undefined
-            ? contentTop
-            : previous.y + previous.height + columnSpacing.tableGap
-        offsetRowsByTable.set(member.id, toOffsetRows(member.y - expectedY))
-      })
+function readBlock({ spec, context }: ReadBlockInput): PlacedBlock | undefined {
+  if (spec.children !== undefined) {
+    const children = spec.children.flatMap(
+      (child) => readBlock({ spec: child, context }) ?? [],
+    )
+    if (children.length === 0) return undefined
+    return {
+      block: {
+        kind: 'container',
+        id: spec.id,
+        groupId: spec.groupId ?? spec.id,
+        macroColumns: arrangeIntoMacroColumns({
+          placed: children,
+          spacing: innerSpacing,
+        }),
+        offsetRows: 0,
+      },
+      left: Math.min(...children.map(({ left }) => left)) - groupInsets.left,
+      right:
+        Math.max(...children.map(({ right }) => right)) + groupInsets.right,
+      top: Math.min(...children.map(({ top }) => top)) - groupInsets.top,
+      bottom:
+        Math.max(...children.map(({ bottom }) => bottom)) + groupInsets.bottom,
     }
+  }
 
-    const insets = getBlockInsets(blockSpec.groupId)
-    const block: Block = {
-      id: blockSpec.id,
-      groupId: blockSpec.groupId,
+  const members = spec.tableIds.flatMap((tableId) => {
+    const position = context.positions.get(tableId)
+    const table = context.tablesById.get(tableId)
+    return position === undefined || table === undefined
+      ? []
+      : [getPlacedTable({ table, position })]
+  })
+  if (members.length === 0) return undefined
+
+  const columns = clusterIntoColumns(members)
+  const contentTop = Math.min(...members.map((member) => member.y))
+  for (const column of columns)
+    column.forEach((member, index) => {
+      const previous = column[index - 1]
+      const expectedY =
+        previous === undefined
+          ? contentTop
+          : previous.y + previous.height + columnSpacing.tableGap
+      context.offsetRowsByTable.set(
+        member.id,
+        toOffsetRows(member.y - expectedY),
+      )
+    })
+
+  const insets = getFrameInsets(spec)
+  return {
+    block: {
+      kind: 'tables',
+      id: spec.id,
+      groupId: spec.groupId,
+      clusterId: spec.clusterId,
       columns: columns.map((column) => column.map((member) => member.id)),
       offsetRows: 0,
-    }
-    return [
-      {
-        block,
-        left: Math.min(...members.map((member) => member.x)) - insets.left,
-        right:
-          Math.max(...members.map((member) => member.x + member.width)) +
-          insets.right,
-        top: contentTop - insets.top,
-        bottom:
-          Math.max(...members.map((member) => member.y + member.height)) +
-          insets.bottom,
-      },
-    ]
-  })
+    },
+    left: Math.min(...members.map((member) => member.x)) - insets.left,
+    right:
+      Math.max(...members.map((member) => member.x + member.width)) +
+      insets.right,
+    top: contentTop - insets.top,
+    bottom:
+      Math.max(...members.map((member) => member.y + member.height)) +
+      insets.bottom,
+  }
+}
 
-  const macroColumns: (typeof placedBlocks)[] = []
-  for (const placed of placedBlocks.toSorted((a, b) => a.left - b.left)) {
+interface ArrangeIntoMacroColumnsInput {
+  placed: PlacedBlock[]
+  spacing: LevelSpacing
+}
+
+function arrangeIntoMacroColumns({
+  placed,
+  spacing,
+}: ArrangeIntoMacroColumnsInput): Block[][] {
+  const macroColumns: PlacedBlock[][] = []
+  for (const item of placed.toSorted((a, b) => a.left - b.left)) {
     const current = macroColumns.at(-1)
-    const currentRight = Math.max(...(current ?? []).map((item) => item.right))
+    const currentRight = Math.max(...(current ?? []).map(({ right }) => right))
     const joinsCurrent =
       current === undefined
         ? undefined
-        : placed.left < currentRight - tableGeometry.nominalWidth / 3
+        : item.left < currentRight - tableGeometry.nominalWidth / 3
           ? current
           : undefined
-    if (joinsCurrent === undefined) macroColumns.push([placed])
-    else joinsCurrent.push(placed)
+    if (joinsCurrent === undefined) macroColumns.push([item])
+    else joinsCurrent.push(item)
   }
 
-  const globalTop = Math.min(...placedBlocks.map((placed) => placed.top))
-  return {
-    macroColumns: macroColumns.map((macroColumn) => {
-      const sorted = macroColumn.toSorted((a, b) => a.top - b.top)
-      return sorted.map((placed, index) => {
-        const previous = sorted[index - 1]
-        const expectedTop =
-          previous === undefined
-            ? globalTop
-            : previous.bottom + columnSpacing.blockGap
-        return {
-          ...placed.block,
-          offsetRows: toOffsetRows(placed.top - expectedTop),
-        }
-      })
-    }),
-    offsetRowsByTable,
-  }
+  const levelTop = Math.min(...placed.map(({ top }) => top))
+  return macroColumns.map((macroColumn) => {
+    const sorted = macroColumn.toSorted((a, b) => a.top - b.top)
+    return sorted.map((item, index) => {
+      const previous = sorted[index - 1]
+      const expectedTop =
+        previous === undefined ? levelTop : previous.bottom + spacing.blockGap
+      return { ...item.block, offsetRows: toOffsetRows(item.top - expectedTop) }
+    })
+  })
 }
 
 interface GetPlacedTableInput {
@@ -151,26 +213,37 @@ function toOffsetRows(distance: number) {
 }
 
 export function getGroupGridState(schema: Schema): ColumnsState {
-  const blockSpecs = getBlocksForSchema(schema)
-  const blockIdByTable = new Map(
-    blockSpecs.flatMap((spec) =>
+  return {
+    macroColumns: getGridLevel({ schema, specs: getBlocksForSchema(schema) }),
+    offsetRowsByTable: new Map(),
+  }
+}
+
+interface GetGridLevelInput {
+  schema: Schema
+  specs: BlockSpec[]
+}
+
+function getGridLevel({ schema, specs }: GetGridLevelInput): Block[][] {
+  const specIdByTable = new Map(
+    specs.flatMap((spec) =>
       spec.tableIds.map((tableId) => [tableId, spec.id] as const),
     ),
   )
-  const blockWeights = new Map<string, Map<string, number>>()
+  const specWeights = new Map<string, Map<string, number>>()
   for (const ref of schema.refs) {
-    const source = blockIdByTable.get(ref.source.tableId)
-    const target = blockIdByTable.get(ref.target.tableId)
+    const source = specIdByTable.get(ref.source.tableId)
+    const target = specIdByTable.get(ref.target.tableId)
     if (source === undefined || target === undefined || source === target)
       continue
-    addWeight({ weightsById: blockWeights, from: source, to: target })
-    addWeight({ weightsById: blockWeights, from: target, to: source })
+    addWeight({ weightsById: specWeights, from: source, to: target })
+    addWeight({ weightsById: specWeights, from: target, to: source })
   }
 
   const orderedSpecs = orderByTraversal({
-    ids: blockSpecs.map((spec) => spec.id),
-    weightsById: blockWeights,
-  }).flatMap((id) => blockSpecs.find((spec) => spec.id === id) ?? [])
+    ids: specs.map((spec) => spec.id),
+    weightsById: specWeights,
+  }).flatMap((id) => specs.find((spec) => spec.id === id) ?? [])
 
   const macroCount = Math.max(1, Math.ceil(Math.sqrt(orderedSpecs.length)))
   const perMacro = Math.ceil(orderedSpecs.length / macroCount)
@@ -178,49 +251,68 @@ export function getGroupGridState(schema: Schema): ColumnsState {
 
   orderedSpecs.forEach((spec, index) => {
     const macroIndex = Math.floor(index / perMacro)
-    const tableWeights = new Map<string, Map<string, number>>()
-    for (const ref of schema.refs) {
-      const isInternal = [ref.source.tableId, ref.target.tableId].every(
-        (tableId) => spec.tableIds.includes(tableId),
-      )
-      if (!isInternal) continue
-      if (ref.source.tableId === ref.target.tableId) continue
-      addWeight({
-        weightsById: tableWeights,
-        from: ref.source.tableId,
-        to: ref.target.tableId,
-      })
-      addWeight({
-        weightsById: tableWeights,
-        from: ref.target.tableId,
-        to: ref.source.tableId,
-      })
-    }
-    const orderedTables = orderByTraversal({
-      ids: spec.tableIds,
-      weightsById: tableWeights,
-    })
-    const columnCount = Math.max(1, Math.ceil(Math.sqrt(orderedTables.length)))
-    const perColumn = Math.ceil(orderedTables.length / columnCount)
-    const columns = Array.from({ length: columnCount }, (_, columnIndex) =>
-      orderedTables.slice(
-        columnIndex * perColumn,
-        (columnIndex + 1) * perColumn,
-      ),
-    ).filter((column) => column.length > 0)
-
-    const block: Block = {
-      id: spec.id,
-      groupId: spec.groupId,
-      columns,
-      offsetRows: 0,
-    }
+    const block = getGridBlock({ schema, spec })
     const macroColumn = macroColumns[macroIndex]
     if (macroColumn === undefined) macroColumns[macroIndex] = [block]
     else macroColumn.push(block)
   })
 
-  return { macroColumns, offsetRowsByTable: new Map() }
+  return macroColumns
+}
+
+interface GetGridBlockInput {
+  schema: Schema
+  spec: BlockSpec
+}
+
+function getGridBlock({ schema, spec }: GetGridBlockInput): Block {
+  if (spec.children !== undefined)
+    return {
+      kind: 'container',
+      id: spec.id,
+      groupId: spec.groupId ?? spec.id,
+      macroColumns: getGridLevel({ schema, specs: spec.children }),
+      offsetRows: 0,
+    }
+
+  const tableWeights = new Map<string, Map<string, number>>()
+  for (const ref of schema.refs) {
+    const isInternal = [ref.source.tableId, ref.target.tableId].every(
+      (tableId) => spec.tableIds.includes(tableId),
+    )
+    if (!isInternal) continue
+    if (ref.source.tableId === ref.target.tableId) continue
+    addWeight({
+      weightsById: tableWeights,
+      from: ref.source.tableId,
+      to: ref.target.tableId,
+    })
+    addWeight({
+      weightsById: tableWeights,
+      from: ref.target.tableId,
+      to: ref.source.tableId,
+    })
+  }
+  const orderedTables = orderByTraversal({
+    ids: spec.tableIds,
+    weightsById: tableWeights,
+  })
+  const columnCount = Math.max(1, Math.ceil(Math.sqrt(orderedTables.length)))
+  const perColumn = Math.ceil(orderedTables.length / columnCount)
+
+  return {
+    kind: 'tables',
+    id: spec.id,
+    groupId: spec.groupId,
+    clusterId: spec.clusterId,
+    columns: Array.from({ length: columnCount }, (_, columnIndex) =>
+      orderedTables.slice(
+        columnIndex * perColumn,
+        (columnIndex + 1) * perColumn,
+      ),
+    ).filter((column) => column.length > 0),
+    offsetRows: 0,
+  }
 }
 
 interface AddWeightInput {

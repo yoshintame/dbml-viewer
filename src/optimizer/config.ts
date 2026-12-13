@@ -14,4 +14,5 @@ export const optimizerConfig = {
   displacementPerTableWidth: 150,
   seedCount: 5,
   parallelSeeds: true,
+  autoClusters: true,
 }

@@ -66,15 +66,16 @@ async function main(argv: string[]) {
               parseLayoutFile(await Bun.file(values.prev).text()),
             )
       const result = await optimizeLayout({ schema, avoid, seed, previous })
+      const laidOutSchema = { ...schema, clusters: result.clusters }
       await Bun.write(
         values.out,
-        `${JSON.stringify(toLayoutFile({ schema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
+        `${JSON.stringify(toLayoutFile({ schema: laidOutSchema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
       )
       if (values.svg !== undefined)
         await Bun.write(
           values.svg,
           renderSvg({
-            schema,
+            schema: laidOutSchema,
             positions: result.positions,
             edges: result.edges,
           }),

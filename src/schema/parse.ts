@@ -66,7 +66,7 @@ export function parseDbml({ name, source }: ParseDbmlInput): Schema {
       return [{ id: `ref-${index}`, source, target }]
     })
 
-  return { name, tables, refs, groups }
+  return { name, tables, refs, groups, clusters: [] }
 }
 
 interface TableIdInput {

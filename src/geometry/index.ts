@@ -7,10 +7,14 @@ export {
 } from './model'
 export { getDiagramBounds, getRectIntersectionArea } from './bounds'
 export {
-  getBlockInsets,
+  type ClusterBox,
+  clusterInsets,
+  getClusterBoxes,
   getGroupBoxes,
   type GroupBox,
   groupInsets,
+  type Insets,
+  noInsets,
 } from './groups'
 export {
   getFieldRowOffset,

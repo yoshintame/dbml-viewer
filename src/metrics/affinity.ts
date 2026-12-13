@@ -34,7 +34,7 @@ interface GetCellDistanceInput {
   rects: Rect[]
 }
 
-function getCellDistance({
+export function getCellDistance({
   first,
   second,
   rects,

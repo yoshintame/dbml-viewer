@@ -5,7 +5,15 @@ import type { Schema, Table } from '#src/schema/index'
 import { optimizerConfig } from './config'
 import { getDisplacement } from './displacement'
 import { getGroupGridState, getStateFromPositions } from './start'
-import { cloneState, type ColumnsState, getBlocksForSchema } from './state'
+import {
+  type Block,
+  type BlockLevel,
+  cloneState,
+  type ColumnsState,
+  getAllBlocks,
+  getBlocksForSchema,
+  getTableBlocks,
+} from './state'
 
 export interface StartState {
   name: string
@@ -93,39 +101,57 @@ function insertMissingTables({
 }: InsertMissingTablesInput): ColumnsState {
   const next = cloneState(state)
   const placed = new Set(
-    next.macroColumns.flat().flatMap((block) => block.columns.flat()),
+    getTableBlocks(next).flatMap((block) => block.columns.flat()),
   )
   const blockSpecs = getBlocksForSchema(schema)
 
   for (const table of schema.tables) {
     if (placed.has(table.id)) continue
-    const spec = blockSpecs.find((candidate) =>
-      candidate.tableIds.includes(table.id),
+    const parentSpec = blockSpecs.find((spec) =>
+      spec.tableIds.includes(table.id),
     )
-    const existingBlock = next.macroColumns
-      .flat()
-      .find((block) => block.id === spec?.id)
+    const leafSpec =
+      parentSpec?.children?.find((spec) => spec.tableIds.includes(table.id)) ??
+      parentSpec
+    const existingBlock = getTableBlocks(next).find(
+      (block) => block.id === leafSpec?.id,
+    )
+    const container = getAllBlocks(next)
+      .flatMap((block) => (block.kind === 'container' ? [block] : []))
+      .find((block) => block.id === parentSpec?.id)
 
-    if (existingBlock === undefined) {
-      const macroIndex = getMostConnectedMacroColumn({
-        schema,
-        state: next,
-        table,
-      })
-      const macroColumn = next.macroColumns[macroIndex]
-      const block = {
-        id: spec?.id ?? `table:${table.id}`,
-        groupId: table.groupId,
-        columns: [[table.id]],
-        offsetRows: 0,
-      }
-      if (macroColumn === undefined) next.macroColumns.push([block])
-      else macroColumn.push(block)
-    } else {
+    if (existingBlock !== undefined) {
       const shortest = existingBlock.columns.reduce((best, column) =>
         column.length < best.length ? column : best,
       )
       shortest.push(table.id)
+    } else {
+      const block: Block = {
+        kind: 'tables',
+        id: leafSpec?.id ?? `table:${table.id}`,
+        groupId: leafSpec?.groupId,
+        clusterId: leafSpec?.clusterId,
+        columns: [[table.id]],
+        offsetRows: 0,
+      }
+      const isNested = parentSpec?.children !== undefined
+      const level = isNested ? container : next
+      const target: Block =
+        level === undefined
+          ? {
+              kind: 'container',
+              id: parentSpec?.id ?? block.id,
+              groupId: parentSpec?.groupId ?? block.id,
+              macroColumns: [[block]],
+              offsetRows: 0,
+            }
+          : block
+      appendToMostConnected({
+        schema,
+        level: level ?? next,
+        table,
+        block: target,
+      })
     }
     placed.add(table.id)
   }
@@ -133,17 +159,19 @@ function insertMissingTables({
   return next
 }
 
-interface GetMostConnectedMacroColumnInput {
+interface AppendToMostConnectedInput {
   schema: Schema
-  state: ColumnsState
+  level: BlockLevel
   table: Table
+  block: Block
 }
 
-function getMostConnectedMacroColumn({
+function appendToMostConnected({
   schema,
-  state,
+  level,
   table,
-}: GetMostConnectedMacroColumnInput) {
+  block,
+}: AppendToMostConnectedInput) {
   const neighbourIds = new Set(
     schema.refs.flatMap((ref) =>
       ref.source.tableId === table.id
@@ -153,12 +181,17 @@ function getMostConnectedMacroColumn({
           : [],
     ),
   )
-  const counts = state.macroColumns.map(
+  const counts = level.macroColumns.map(
     (macroColumn) =>
-      macroColumn
+      getTableBlocks({ macroColumns: [macroColumn] })
         .flatMap((block) => block.columns.flat())
         .filter((tableId) => neighbourIds.has(tableId)).length,
   )
   const best = Math.max(0, ...counts)
-  return best === 0 ? state.macroColumns.length - 1 : counts.indexOf(best)
+  const macroColumn =
+    level.macroColumns[
+      best === 0 ? level.macroColumns.length - 1 : counts.indexOf(best)
+    ]
+  if (macroColumn === undefined) level.macroColumns.push([block])
+  else macroColumn.push(block)
 }

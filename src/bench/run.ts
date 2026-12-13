@@ -99,6 +99,7 @@ async function runFixture({
       ...evaluation,
       runtimeMs: performance.now() - startedAt,
       routingMs: [routingMs],
+      clusters: [],
       note,
     })
   }
@@ -119,17 +120,30 @@ async function runFixture({
       layoutWithHola({ schema, binaryPath: holaPath }),
     )
 
-  const optimized = await optimizeLayout({
-    schema,
-    avoid,
-    seed,
-    iterationScale,
-  })
-  results.push({
-    ...optimized,
-    variant: Variant.Optimizer,
-    note: `${optimized.stats.seeds.length} seeds (best ${optimized.stats.bestSeed}), ${optimized.stats.cheapEvaluations} estimates, ${optimized.stats.fullEvaluations} libavoid evaluations`,
-  })
+  for (const [variant, autoClusters] of [
+    [Variant.Optimizer, true],
+    [Variant.OptimizerFlat, false],
+  ] as const) {
+    const optimized = await optimizeLayout({
+      schema,
+      avoid,
+      seed,
+      iterationScale,
+      autoClusters,
+    })
+    results.push({
+      ...optimized,
+      variant,
+      note: [
+        autoClusters
+          ? `${optimized.clusters.length} auto-clusters`
+          : 'no auto-clusters',
+        `${optimized.stats.seeds.length} seeds (best ${optimized.stats.bestSeed})`,
+        `${optimized.stats.cheapEvaluations} estimates`,
+        `${optimized.stats.fullEvaluations} libavoid evaluations`,
+      ].join(', '),
+    })
+  }
 
   const stability = stabilityFixtures.includes(fixture.name)
     ? await runStabilityScenarios({ schema, avoid, seed, iterationScale })

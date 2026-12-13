@@ -2,6 +2,7 @@ import {
   doesSegmentEnterRect,
   geometryTolerance,
   getAxisSegments,
+  getClusterBoxes,
   getDiagramBounds,
   getFieldRowOffset,
   getGroupBoxes,
@@ -60,9 +61,10 @@ export function computeMetrics({
   const rectsByTable = getTableRects({ schema, positions })
   const segmentsByEdge = edges.map((edge) => getSegments(edge.points))
   const groupBoxes = getGroupBoxes({ schema, rectsByTable })
+  const clusterBoxes = getClusterBoxes({ schema, rectsByTable })
   const bounds = getDiagramBounds({
     rects: [...rectsByTable.values()],
-    groupBoxes,
+    frames: [...groupBoxes, ...clusterBoxes].map(({ box }) => box),
     edges,
   })
 

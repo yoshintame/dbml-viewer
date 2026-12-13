@@ -82,8 +82,9 @@ export async function writeSchemaOutputs({
   const schemaDir = join(outDir, fixture.name)
 
   for (const { label, result } of labelled) {
+    const variantSchema = { ...schema, clusters: result.clusters }
     const svg = renderSvg({
-      schema,
+      schema: variantSchema,
       positions: result.positions,
       edges: result.edges,
     })
@@ -94,7 +95,7 @@ export async function writeSchemaOutputs({
     )
     await Bun.write(
       join(schemaDir, `${label}.json`),
-      `${JSON.stringify(toLayoutFile({ schema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
+      `${JSON.stringify(toLayoutFile({ schema: variantSchema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
     )
   }
 

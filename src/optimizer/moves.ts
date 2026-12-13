@@ -3,7 +3,15 @@ import { match } from 'ts-pattern'
 
 import type { Random } from '#src/random/index'
 
-import { type Block, cloneState, type ColumnsState } from './state'
+import {
+  type BlockLevel,
+  cloneState,
+  type ColumnsState,
+  getAllBlocks,
+  getLevels,
+  getTableBlocks,
+  type TableBlock,
+} from './state'
 
 export const moveLimits = {
   maxTableOffsetRows: 8,
@@ -43,9 +51,12 @@ export function applyRandomMove({
 }: ApplyRandomMoveInput): ColumnsState {
   const next = cloneState(state)
   const kind = pickMoveKind(random)
-  const blocks = next.macroColumns.flat()
-  const multiTableBlocks = blocks.filter(
+  const blocks = getAllBlocks(next)
+  const multiTableBlocks = getTableBlocks(next).filter(
     (block) => block.columns.flat().length > 1,
+  )
+  const movableLevels = getLevels(next).filter(
+    (level) => level.macroColumns.flat().length > 1,
   )
 
   match(kind)
@@ -60,11 +71,17 @@ export function applyRandomMove({
           random,
         })
     })
-    .with(MoveKind.MoveBlock, () => moveBlock({ state: next, random }))
-    .with(MoveKind.SwapBlocks, () => swapBlocks({ state: next, random }))
+    .with(MoveKind.MoveBlock, () => {
+      if (movableLevels.length > 0)
+        moveBlock({ level: random.pick(movableLevels), random })
+    })
+    .with(MoveKind.SwapBlocks, () => {
+      if (movableLevels.length > 0)
+        swapBlocks({ level: random.pick(movableLevels), random })
+    })
     .with(MoveKind.ShiftTable, () => {
       const tableId = random.pick(
-        blocks.flatMap((block) => block.columns.flat()),
+        getTableBlocks(next).flatMap((block) => block.columns.flat()),
       )
       const offset =
         (next.offsetRowsByTable.get(tableId) ?? 0) +
@@ -83,7 +100,9 @@ export function applyRandomMove({
       )
     })
     .with(MoveKind.MirrorBlock, () => {
-      random.pick(blocks).columns.reverse()
+      const block = random.pick(blocks)
+      if (block.kind === 'container') block.macroColumns.reverse()
+      else block.columns.reverse()
     })
     .exhaustive()
 
@@ -100,7 +119,7 @@ function pickMoveKind(random: Random) {
 }
 
 interface BlockMoveInput {
-  block: Block
+  block: TableBlock
   random: Random
 }
 
@@ -143,46 +162,46 @@ function swapTablesWithinBlock({ block, random }: BlockMoveInput) {
   secondColumn[second[1]] = firstTable
 }
 
-interface StateMoveInput {
-  state: ColumnsState
+interface LevelMoveInput {
+  level: BlockLevel
   random: Random
 }
 
-function moveBlock({ state, random }: StateMoveInput) {
-  const sourceIndex = random.int(state.macroColumns.length)
-  const source = state.macroColumns[sourceIndex] ?? []
+function moveBlock({ level, random }: LevelMoveInput) {
+  const sourceIndex = random.int(level.macroColumns.length)
+  const source = level.macroColumns[sourceIndex] ?? []
   if (source.length === 0) return
   const [block] = source.splice(random.int(source.length), 1)
   if (block === undefined) return
 
-  const totalBlocks = state.macroColumns.flat().length + 1
-  const canAddColumn = state.macroColumns.length < totalBlocks
+  const totalBlocks = level.macroColumns.flat().length + 1
+  const canAddColumn = level.macroColumns.length < totalBlocks
   const targetIndex = random.int(
-    state.macroColumns.length + (canAddColumn ? 1 : 0),
+    level.macroColumns.length + (canAddColumn ? 1 : 0),
   )
 
-  if (targetIndex >= state.macroColumns.length) {
-    state.macroColumns.splice(random.int(state.macroColumns.length + 1), 0, [
+  if (targetIndex >= level.macroColumns.length) {
+    level.macroColumns.splice(random.int(level.macroColumns.length + 1), 0, [
       block,
     ])
   } else {
-    const target = state.macroColumns[targetIndex] ?? []
+    const target = level.macroColumns[targetIndex] ?? []
     target.splice(random.int(target.length + 1), 0, block)
   }
 
-  state.macroColumns = state.macroColumns.filter(
+  level.macroColumns = level.macroColumns.filter(
     (macroColumn) => macroColumn.length > 0,
   )
 }
 
-function swapBlocks({ state, random }: StateMoveInput) {
-  const slots = state.macroColumns.flatMap((macroColumn, macroIndex) =>
+function swapBlocks({ level, random }: LevelMoveInput) {
+  const slots = level.macroColumns.flatMap((macroColumn, macroIndex) =>
     macroColumn.map((_, blockIndex) => [macroIndex, blockIndex] as const),
   )
   const first = random.pick(slots)
   const second = random.pick(slots)
-  const firstColumn = state.macroColumns[first[0]]
-  const secondColumn = state.macroColumns[second[0]]
+  const firstColumn = level.macroColumns[first[0]]
+  const secondColumn = level.macroColumns[second[0]]
   if (firstColumn === undefined || secondColumn === undefined) return
   const firstBlock = firstColumn[first[1]]
   const secondBlock = secondColumn[second[1]]

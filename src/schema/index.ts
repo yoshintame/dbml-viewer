@@ -1,5 +1,6 @@
 export {
   Cardinality,
+  type Cluster,
   type Field,
   type Group,
   type Ref,

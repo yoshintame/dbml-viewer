@@ -104,5 +104,6 @@ test('parsing qualifies non-public table ids, maps cardinalities, uses the first
         color: undefined,
       },
     ],
+    clusters: [],
   })
 })

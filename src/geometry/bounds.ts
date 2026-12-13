@@ -1,4 +1,3 @@
-import type { GroupBox } from './groups'
 import type { Point, Rect } from './model'
 
 export function getBounds(rects: Rect[]): Rect {
@@ -17,18 +16,18 @@ export function getRectIntersectionArea(a: Rect, b: Rect) {
 
 interface GetDiagramBoundsInput {
   rects: Rect[]
-  groupBoxes: GroupBox[]
+  frames: Rect[]
   edges: { points: Point[] }[]
 }
 
 export function getDiagramBounds({
   rects,
-  groupBoxes,
+  frames,
   edges,
 }: GetDiagramBoundsInput): Rect {
   return getBounds([
     ...rects,
-    ...groupBoxes.map(({ box }) => box),
+    ...frames,
     ...edges.flatMap((edge) =>
       edge.points.map((point) => ({ ...point, width: 0, height: 0 })),
     ),

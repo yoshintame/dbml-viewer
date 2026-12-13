@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { inferClusters } from '#src/analysis/index'
 import { getDisplacement, optimizeLayout } from '#src/optimizer/index'
 import { getGroupGridState, getStateFromPositions } from '#src/optimizer/start'
 import { realizeState } from '#src/optimizer/state'
@@ -36,6 +37,38 @@ describe('column state', () => {
       expect(roundTrip).toEqual(positions)
     }
   }, 60_000)
+
+  test.each(['chinook', 'wide-world-importers'])(
+    'the round trip also holds with auto-clusters nested in groups (%s)',
+    async (name) => {
+      const parsed = await loadFixture(name)
+      const schema = { ...parsed, clusters: inferClusters(parsed) }
+      const tablesById = new Map(
+        schema.tables.map((table) => [table.id, table]),
+      )
+      const optimized = await optimizeLayout({
+        schema: parsed,
+        avoid: await loadAvoid(),
+        seed: 3,
+        iterationScale: quick,
+        seedCount: 2,
+      })
+      const grid = realizeState({
+        state: getGroupGridState(schema),
+        tablesById,
+      })
+
+      expect(optimized.clusters).toEqual(schema.clusters)
+      for (const positions of [grid, optimized.positions]) {
+        const roundTrip = realizeState({
+          state: getStateFromPositions({ schema, positions }),
+          tablesById,
+        })
+        expect(roundTrip).toEqual(positions)
+      }
+    },
+    60_000,
+  )
 })
 
 describe('determinism', () => {

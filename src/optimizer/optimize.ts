@@ -1,8 +1,9 @@
 import type { Avoid } from 'libavoid-js'
 
+import { inferClusters } from '#src/analysis/index'
 import type { Positions } from '#src/geometry/index'
 import type { EvaluatedLayout } from '#src/metrics/index'
-import type { Schema } from '#src/schema/index'
+import type { Cluster, Schema } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
 import { getOptimizeMode } from './mode'
@@ -26,6 +27,7 @@ export interface OptimizerStats {
 }
 
 export interface OptimizeResult extends EvaluatedLayout {
+  clusters: Cluster[]
   displacementPenalty: number
   stats: OptimizerStats
 }
@@ -38,18 +40,23 @@ interface OptimizeLayoutInput {
   iterationScale?: number | undefined
   seedCount?: number | undefined
   parallel?: boolean | undefined
+  autoClusters?: boolean | undefined
 }
 
 export async function optimizeLayout({
-  schema,
+  schema: input,
   avoid,
   seed,
   previous,
   iterationScale = 1,
   seedCount = optimizerConfig.seedCount,
   parallel = optimizerConfig.parallelSeeds,
+  autoClusters = optimizerConfig.autoClusters,
 }: OptimizeLayoutInput): Promise<OptimizeResult> {
   const startedAt = performance.now()
+  const schema = autoClusters
+    ? { ...input, clusters: inferClusters(input) }
+    : input
   const mode = await getOptimizeMode({ schema, previous })
   const iterations = getIterationsPerStart({
     tableCount: schema.tables.length,
@@ -77,6 +84,7 @@ export async function optimizeLayout({
   const routingMs = results.flatMap((result) => result.routingMs)
 
   return {
+    clusters: schema.clusters,
     positions: best.positions,
     edges: best.edges,
     metrics: best.metrics,

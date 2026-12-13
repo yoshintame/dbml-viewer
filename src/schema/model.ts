@@ -36,9 +36,17 @@ export interface Group {
   color: string | undefined
 }
 
+export interface Cluster {
+  id: string
+  name: string
+  groupId: string | undefined
+  tableIds: string[]
+}
+
 export interface Schema {
   name: string
   tables: Table[]
   refs: Ref[]
   groups: Group[]
+  clusters: Cluster[]
 }

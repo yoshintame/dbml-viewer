@@ -27,6 +27,8 @@ export const tableGeometry = {
   rowHeight: 32,
   groupPadding: 24,
   groupHeaderHeight: 36,
+  clusterPadding: 14,
+  clusterHeaderHeight: 22,
 } as const
 
 export type Positions = Map<string, Point>

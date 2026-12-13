@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { AffinityReason, getTableAffinities } from '#src/analysis/index'
+import { getCellDistance } from '#src/metrics/affinity'
 import { computeMetrics } from '#src/metrics/index'
 
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
@@ -99,5 +100,18 @@ describe('table affinities', () => {
     })
 
     expect(metrics.soft.affinity).toBeGreaterThan(0)
+  })
+
+  test('row neighbours need half of the shorter table height in common', () => {
+    const first = { x: 0, y: 0, width: 200, height: 96 }
+    const aligned = { x: 300, y: 40, width: 200, height: 128 }
+    const shifted = { x: 300, y: 60, width: 200, height: 128 }
+
+    expect(
+      getCellDistance({ first, second: aligned, rects: [first, aligned] }),
+    ).toBe(0)
+    expect(
+      getCellDistance({ first, second: shifted, rects: [first, shifted] }),
+    ).toBeGreaterThan(1)
   })
 })

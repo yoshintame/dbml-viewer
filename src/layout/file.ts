@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  getClusterBoxes,
   getGroupBoxes,
   getTableRects,
   type Positions,
@@ -21,6 +22,16 @@ export const layoutFileSchema = z.object({
   schema: z.string(),
   tables: z.array(boxSchema.extend({ id: z.string() })),
   groups: z.array(boxSchema.extend({ id: z.string(), name: z.string() })),
+  clusters: z
+    .array(
+      boxSchema.extend({
+        id: z.string(),
+        name: z.string(),
+        groupId: z.string().optional(),
+        tableIds: z.array(z.string()),
+      }),
+    )
+    .default([]),
   edges: z.array(
     z.object({
       refId: z.string(),
@@ -58,6 +69,15 @@ export function toLayoutFile({
       name: group.name,
       ...box,
     })),
+    clusters: getClusterBoxes({ schema, rectsByTable }).map(
+      ({ cluster, box }) => ({
+        id: cluster.id,
+        name: cluster.name,
+        ...(cluster.groupId === undefined ? {} : { groupId: cluster.groupId }),
+        tableIds: cluster.tableIds,
+        ...box,
+      }),
+    ),
     edges: edges.flatMap((edge) => {
       const ref = refsById.get(edge.refId)
       if (ref === undefined) return []

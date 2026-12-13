@@ -45,7 +45,7 @@ export function makeSchema({
   refs = [],
   groups = [],
 }: MakeSchemaInput): Schema {
-  return { name: 'test', tables, refs, groups }
+  return { name: 'test', tables, refs, groups, clusters: [] }
 }
 
 export function positionsOf(entries: Record<string, Point>) {

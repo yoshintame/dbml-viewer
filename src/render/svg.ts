@@ -1,6 +1,7 @@
 import { escape } from 'es-toolkit/string'
 
 import {
+  getClusterBoxes,
   getDiagramBounds,
   getGroupBoxes,
   getTableRects,
@@ -20,6 +21,8 @@ const style = {
   edgeCornerRadius: 9,
   tableHeaderColor: '#316896',
   tableBorderColor: '#c5ced8',
+  clusterStrokeColor: '#9aa5b1',
+  clusterTextColor: '#7b8794',
   groupPalette: [
     '#dfe8f1',
     '#e4f1ed',
@@ -43,9 +46,10 @@ interface RenderSvgInput {
 export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
   const rectsByTable = getTableRects({ schema, positions })
   const groupBoxes = getGroupBoxes({ schema, rectsByTable })
+  const clusterBoxes = getClusterBoxes({ schema, rectsByTable })
   const bounds = getDiagramBounds({
     rects: [...rectsByTable.values()],
-    groupBoxes,
+    frames: [...groupBoxes, ...clusterBoxes].map(({ box }) => box),
     edges,
   })
   const viewBox = [
@@ -68,6 +72,9 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
         '#e5e7eb',
     }),
   )
+  const clustersSvg = clusterBoxes.map(({ cluster, box }) =>
+    renderCluster({ name: cluster.name, box }),
+  )
   const tablesSvg = schema.tables.flatMap((table) => {
     const rect = rectsByTable.get(table.id)
     return rect === undefined ? [] : [renderTable({ table, rect })]
@@ -85,6 +92,7 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
     renderMarkers(),
     `<rect x="${formatNumber(viewBox[0] ?? 0)}" y="${formatNumber(viewBox[1] ?? 0)}" width="100%" height="100%" fill="#fafbfc"/>`,
     ...groupsSvg,
+    ...clustersSvg,
     ...tablesSvg,
     ...edgesSvg,
     '</svg>',
@@ -117,6 +125,20 @@ function renderGroup({ name, box, color }: RenderGroupInput) {
     `<rect x="${formatNumber(box.x)}" y="${formatNumber(box.y)}" width="${formatNumber(box.width)}" height="${formatNumber(box.height)}" rx="6" fill="${escape(color)}" stroke="#b8c4d0" stroke-width="1"/>`,
     `<path d="M ${formatNumber(box.x)} ${formatNumber(box.y + tableGeometry.groupHeaderHeight - 8)} v -${tableGeometry.groupHeaderHeight - 14} a 6 6 0 0 1 6 -6 h ${formatNumber(box.width - 12)} a 6 6 0 0 1 6 6 v ${tableGeometry.groupHeaderHeight - 14} z" fill="#000" fill-opacity="0.07"/>`,
     `<text x="${formatNumber(box.x + 12)}" y="${formatNumber(box.y + 19)}" font-size="13" font-weight="600" fill="#33475b">${escape(name)}</text>`,
+    '</g>',
+  ].join('\n')
+}
+
+interface RenderClusterInput {
+  name: string
+  box: Rect
+}
+
+function renderCluster({ name, box }: RenderClusterInput) {
+  return [
+    `<g class="cluster">`,
+    `<rect x="${formatNumber(box.x)}" y="${formatNumber(box.y)}" width="${formatNumber(box.width)}" height="${formatNumber(box.height)}" rx="8" fill="#ffffff" fill-opacity="0.35" stroke="${style.clusterStrokeColor}" stroke-width="1" stroke-dasharray="6 4"/>`,
+    `<text x="${formatNumber(box.x + 10)}" y="${formatNumber(box.y + 16)}" font-size="11" font-style="italic" fill="${style.clusterTextColor}">${escape(`auto: ${name}`)}</text>`,
     '</g>',
   ].join('\n')
 }
