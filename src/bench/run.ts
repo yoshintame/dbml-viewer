@@ -128,7 +128,7 @@ async function runFixture({
   results.push({
     ...optimized,
     variant: Variant.Optimizer,
-    note: `${optimized.stats.cheapEvaluations} estimates, ${optimized.stats.fullEvaluations} libavoid evaluations`,
+    note: `${optimized.stats.seeds.length} seeds (best ${optimized.stats.bestSeed}), ${optimized.stats.cheapEvaluations} estimates, ${optimized.stats.fullEvaluations} libavoid evaluations`,
   })
 
   const stability = stabilityFixtures.includes(fixture.name)

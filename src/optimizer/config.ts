@@ -12,4 +12,6 @@ export const optimizerConfig = {
   maxPolishEvaluations: 400,
   displacementPerMovedTable: 300,
   displacementPerTableWidth: 150,
+  seedCount: 5,
+  parallelSeeds: true,
 }

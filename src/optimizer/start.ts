@@ -15,7 +15,7 @@ import {
   getBlocksForSchema,
 } from './state'
 
-const maxDerivedOffsetRows = 10
+const maxDerivedOffsetRows = 24
 
 interface PlacedTable {
   id: string

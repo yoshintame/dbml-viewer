@@ -15,7 +15,7 @@ export interface StartState {
 export interface OptimizeMode {
   starts: StartState[]
   temperatureScale: number
-  penalty: (positions: Positions) => number
+  previous: Positions | undefined
 }
 
 interface GetOptimizeModeInput {
@@ -31,7 +31,7 @@ export async function getOptimizeMode({
     return {
       starts: await getFreshStarts(schema),
       temperatureScale: 1,
-      penalty: () => 0,
+      previous: undefined,
     }
 
   const state = getStateFromPositions({ schema, positions: previous })
@@ -40,8 +40,7 @@ export async function getOptimizeMode({
       { name: 'previous', state: insertMissingTables({ schema, state }) },
     ],
     temperatureScale: optimizerConfig.stabilityTemperatureScale,
-    penalty: (positions) =>
-      getDisplacementPenalty({ previous, next: positions }),
+    previous,
   }
 }
 
@@ -62,14 +61,15 @@ async function getFreshStarts(schema: Schema): Promise<StartState[]> {
 }
 
 interface GetDisplacementPenaltyInput {
-  previous: Positions
+  previous: Positions | undefined
   next: Positions
 }
 
-function getDisplacementPenalty({
+export function getDisplacementPenalty({
   previous,
   next,
 }: GetDisplacementPenaltyInput) {
+  if (previous === undefined) return 0
   const displacement = getDisplacement({ previous, next })
   const totalDistance = [...displacement.distanceByTable.values()].reduce(
     (sum, distance) => sum + distance,

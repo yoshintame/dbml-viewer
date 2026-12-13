@@ -7,4 +7,10 @@ export default defineConfig({
   options: {
     typeCheck: true,
   },
+  overrides: [
+    {
+      files: ['src/optimizer/pool.ts', 'src/optimizer/worker.ts'],
+      rules: { 'unicorn/require-post-message-target-origin': 'off' },
+    },
+  ],
 })

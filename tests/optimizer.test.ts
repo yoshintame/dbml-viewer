@@ -59,6 +59,37 @@ describe('determinism', () => {
     expect(second.edges).toEqual(first.edges)
     expect(second.score).toEqual(first.score)
   }, 60_000)
+
+  test('a multi-seed run picks the same best seed and layout twice, in workers and inline', async () => {
+    const schema = await loadFixture('chinook')
+    const avoid = await loadAvoid()
+    const run = (parallel: boolean) =>
+      optimizeLayout({
+        schema,
+        avoid,
+        seed: 2,
+        iterationScale: quick,
+        seedCount: 3,
+        parallel,
+      })
+    const [first, second, inline] = [
+      await run(true),
+      await run(true),
+      await run(false),
+    ]
+
+    expect(first.stats.seeds.map(({ seed }) => seed)).toEqual([6, 7, 8])
+    for (const other of [second, inline]) {
+      expect(other.stats.seeds).toEqual(first.stats.seeds)
+      expect(other.stats.bestSeed).toBe(first.stats.bestSeed)
+      expect([...other.positions]).toEqual([...first.positions])
+      expect(other.edges).toEqual(first.edges)
+      expect(other.score).toEqual(first.score)
+    }
+    expect(first.score.total).toBe(
+      Math.min(...first.stats.seeds.map(({ score }) => score)),
+    )
+  }, 60_000)
 })
 
 describe('stability', () => {

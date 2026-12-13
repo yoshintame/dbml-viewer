@@ -2,12 +2,17 @@ import type { Avoid } from 'libavoid-js'
 
 import type { Positions } from '#src/geometry/index'
 import type { EvaluatedLayout } from '#src/metrics/index'
-import { createLibavoidRouter } from '#src/routing/index'
 import type { Schema } from '#src/schema/index'
 
 import { optimizerConfig } from './config'
 import { getOptimizeMode } from './mode'
-import { pickBestByFullScore, polish, runAnnealing } from './phases'
+import { runSeedJobs } from './pool'
+import type { CandidateScore, SeedResult } from './search'
+
+export interface SeedSummary {
+  seed: number
+  score: number
+}
 
 export interface OptimizerStats {
   starts: string[]
@@ -15,7 +20,9 @@ export interface OptimizerStats {
   cheapEvaluations: number
   cheapMs: number
   fullEvaluations: number
-  candidateScores: { cheap: number; full: number }[]
+  candidateScores: CandidateScore[]
+  seeds: SeedSummary[]
+  bestSeed: number
 }
 
 export interface OptimizeResult extends EvaluatedLayout {
@@ -29,6 +36,8 @@ interface OptimizeLayoutInput {
   seed: number
   previous?: Positions | undefined
   iterationScale?: number | undefined
+  seedCount?: number | undefined
+  parallel?: boolean | undefined
 }
 
 export async function optimizeLayout({
@@ -37,37 +46,35 @@ export async function optimizeLayout({
   seed,
   previous,
   iterationScale = 1,
+  seedCount = optimizerConfig.seedCount,
+  parallel = optimizerConfig.parallelSeeds,
 }: OptimizeLayoutInput): Promise<OptimizeResult> {
   const startedAt = performance.now()
   const mode = await getOptimizeMode({ schema, previous })
-  const context = {
-    schema,
-    tablesById: new Map(schema.tables.map((table) => [table.id, table])),
-    route: createLibavoidRouter(avoid),
-    penalty: mode.penalty,
-  }
   const iterations = getIterationsPerStart({
     tableCount: schema.tables.length,
     iterationScale,
   })
+  const seeds = Array.from(
+    { length: Math.max(1, seedCount) },
+    (_, index) => seed * Math.max(1, seedCount) + index,
+  )
 
-  const annealing = runAnnealing({
-    context,
-    starts: mode.starts,
-    iterations,
-    temperatureScale: mode.temperatureScale,
-    seed,
+  const results = await runSeedJobs({
+    jobs: seeds.map((jobSeed) => ({
+      schema,
+      starts: mode.starts,
+      iterations,
+      temperatureScale: mode.temperatureScale,
+      previous: mode.previous,
+      seed: jobSeed,
+    })),
+    avoid,
+    parallel: seeds.length > 1 ? parallel : false,
   })
-  const picked = pickBestByFullScore({
-    context,
-    candidates: annealing.candidates,
-  })
-  const polished = polish({ context, start: picked.best, seed })
-  const { best } = polished
-  const routingMs = [
-    ...picked.evaluated.map(({ result }) => result.routingMs),
-    ...polished.routingMs,
-  ]
+  const winner = pickWinner(results)
+  const { best } = winner
+  const routingMs = results.flatMap((result) => result.routingMs)
 
   return {
     positions: best.positions,
@@ -80,15 +87,30 @@ export async function optimizeLayout({
     stats: {
       starts: mode.starts.map(({ name }) => name),
       iterationsPerStart: iterations,
-      cheapEvaluations: annealing.cheapEvaluations,
-      cheapMs: annealing.cheapMs,
+      cheapEvaluations: results.reduce(
+        (sum, result) => sum + result.cheapEvaluations,
+        0,
+      ),
+      cheapMs: results.reduce((sum, result) => sum + result.cheapMs, 0),
       fullEvaluations: routingMs.length,
-      candidateScores: picked.evaluated.map(({ candidate, result }) => ({
-        cheap: candidate.cheapScore,
-        full: result.total,
+      candidateScores: winner.candidateScores,
+      seeds: results.map((result) => ({
+        seed: result.seed,
+        score: result.best.total,
       })),
+      bestSeed: winner.seed,
     },
   }
+}
+
+function pickWinner(results: SeedResult[]) {
+  const [first, ...rest] = results
+  if (first === undefined) throw new Error('No seed results')
+  return rest.reduce(
+    (leader, result) =>
+      result.best.total < leader.best.total ? result : leader,
+    first,
+  )
 }
 
 interface GetIterationsPerStartInput {
