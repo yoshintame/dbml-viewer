@@ -49,35 +49,23 @@ ${panelsHtml}
 `
 }
 
-export interface MetricsRow {
-  schema: string
-  variant: string
-  label: string
-  cells: string[]
+export interface PageTable {
+  title: string
+  columns: string[]
+  rows: string[][]
 }
 
 interface RenderMetricsPageInput {
   title: string
-  columns: string[]
-  rows: MetricsRow[]
   notes: string[]
+  tables: PageTable[]
 }
 
 export function renderMetricsPage({
   title,
-  columns,
-  rows,
   notes,
+  tables,
 }: RenderMetricsPageInput) {
-  const header = ['schema', 'variant', 'label', ...columns]
-    .map((column) => `<th>${escape(column)}</th>`)
-    .join('')
-  const body = rows
-    .map(
-      (row) =>
-        `<tr>${[row.schema, row.variant, row.label, ...row.cells].map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`,
-    )
-    .join('\n')
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -87,22 +75,34 @@ export function renderMetricsPage({
 body { font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; margin: 24px; color: #1f2933; }
 table { border-collapse: collapse; font-size: 13px; }
 th, td { border: 1px solid #d5dbe1; padding: 4px 8px; text-align: right; }
-th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
 tr:nth-child(even) td { background: #f6f8fa; }
 </style>
 </head>
 <body>
 <h1>${escape(title)}</h1>
 ${notes.map((note) => `<p>${escape(note)}</p>`).join('\n')}
+${tables.map((table) => renderHtmlTable(table)).join('\n')}
+</body>
+</html>
+`
+}
+
+function renderHtmlTable({ title, columns, rows }: PageTable) {
+  const header = columns.map((column) => `<th>${escape(column)}</th>`).join('')
+  const body = rows
+    .map(
+      (row) =>
+        `<tr>${row.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`,
+    )
+    .join('\n')
+  return `<h2>${escape(title)}</h2>
 <table>
 <thead><tr>${header}</tr></thead>
 <tbody>
 ${body}
 </tbody>
-</table>
-</body>
-</html>
-`
+</table>`
 }
 
 interface RenderMarkdownTableInput {
@@ -119,4 +119,43 @@ export function renderMarkdownTable({
     `| ${columns.map(() => '---').join(' | ')} |`,
     ...rows.map((row) => `| ${row.join(' | ')} |`),
   ].join('\n')
+}
+
+export interface IndexEntry {
+  name: string
+  tables: number
+  refs: number
+}
+
+interface RenderIndexPageInput {
+  entries: IndexEntry[]
+}
+
+export function renderIndexPage({ entries }: RenderIndexPageInput) {
+  const items = entries
+    .map(
+      ({ name, tables, refs }) =>
+        `<li><a href="${escape(encodeURIComponent(name))}/index.html">${escape(name)}</a> (${tables} tables, ${refs} refs)</li>`,
+    )
+    .join('\n')
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blind layout comparison</title>
+<style>
+body { font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; margin: 24px; color: #1f2933; max-width: 760px; }
+</style>
+</head>
+<body>
+<h1>Blind layout comparison</h1>
+<p>Each schema page shows the same schema laid out by every variant. Variants are labelled A, B, C... in a seeded shuffled order per schema.</p>
+<ul>
+${items}
+</ul>
+<p><a href="metrics.html">metrics.html</a> (also metrics.md and metrics.json) lists the metrics per schema and label; it does not say which label is which variant.</p>
+<p>The mapping from label to variant, with runtimes and notes, is only in keys.md and keys/&lt;schema&gt;.json. Open them after judging.</p>
+</body>
+</html>
+`
 }

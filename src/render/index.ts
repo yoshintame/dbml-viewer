@@ -1,7 +1,9 @@
 export {
   type ComparisonPanel,
-  type MetricsRow,
+  type IndexEntry,
+  type PageTable,
   renderComparisonPage,
+  renderIndexPage,
   renderMarkdownTable,
   renderMetricsPage,
 } from './pages'

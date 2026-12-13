@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util'
 
 import { match } from 'ts-pattern'
 
-import { runBench } from '#src/bench/run'
+import { runBench } from '#src/bench/index'
 import {
   getPositionsFromLayoutFile,
   parseLayoutFile,
