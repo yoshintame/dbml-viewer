@@ -25,9 +25,10 @@ Bench output, all under the gitignored `out/`:
 | --- | --- |
 | `out/index.html` | links to the per-schema comparison pages |
 | `out/<schema>/index.html`, `out/<schema>/<A..E>.svg` | blind comparison: variants side by side in a seeded shuffled order, labelled A, B, C... |
-| `out/keys.md`, `out/keys/<schema>.json` | which label is which variant; open after judging |
-| `out/metrics.html`, `out/metrics.md`, `out/metrics.json` | metrics per schema x variant, libavoid timing, stability table |
-| `out/layouts/<schema>/<variant>.json` | layout JSON of every variant |
+| `out/<schema>/<A..E>.html` | full view of one label: the SVG fitted to the window, wheel zoom, drag to pan, double-click to fit |
+| `out/<schema>/<A..E>.json` | layout JSON of one label |
+| `out/metrics.html`, `out/metrics.md`, `out/metrics.json` | metrics per schema x label (no variant names), libavoid timing, stability table |
+| `out/keys.md`, `out/keys/<schema>.json` | which label is which variant, with runtime, routing calls and notes; open after judging |
 
 The layout JSON holds table rectangles, TableGroup boxes and the routed polyline of every ref (`{ schema, tables[], groups[], edges[{ refId, source, target, points[] }] }`).
 
@@ -41,11 +42,13 @@ The layout JSON holds table rectangles, TableGroup boxes and the routed polyline
 | Module | Role |
 | --- | --- |
 | `src/schema` | `@dbml/core` -> tables, fields, refs (first field of composite FKs), TableGroups. Non-`public` tables are `schema.table`. |
-| `src/geometry` | Table = rectangle: header 32 px, one 32 px row per field, width estimated from content (min 200, max 400). Calibrated on a dbdiagram screenshot, where 1 unit = 1 px and widths were 218-316 px. Ports sit on the left and right side of a field row. |
+| `src/geometry` | Table = rectangle: header 32 px, one 32 px row per field, width estimated from content (min 200, max 400). Calibrated on a dbdiagram screenshot, where 1 unit = 1 px and widths were 218-316 px. Ports sit on the left and right side of a field row. Also group frame insets, group boxes, diagram bounds and the segment predicates, all on one 1 px tolerance. |
 | `src/routing` | `libavoid-js` orthogonal routing. Every table is an obstacle; every referenced field gets a non-exclusive left and right pin, and libavoid picks the side per route. Nudging is on except `nudgeOrthogonalSegmentsConnectedToShapes`, which slides endpoints off their rows. If a connector has no valid route (tables closer than twice the buffer), routing retries with a smaller buffer, then falls back to a Manhattan route. Also has a cheap Manhattan router for the estimate stage. |
-| `src/metrics` | Hard: table overlaps, edges through a table interior, pairs of edges sharing a collinear segment (except a common tail into the same endpoint), edge ends off their field row. Soft: crossings, bends, length, bounding area and aspect ratio, foreign tables inside a group box, overlapping group boxes. Weights live in one object in `src/metrics/score.ts`. |
-| `src/render` | Static SVG (crow's-foot markers, TableGroup areas) and the HTML pages. |
-| `src/baselines` | Hand layout from `.dbdiagram`; ELK layered with TableGroups as compound nodes and fixed field ports; ELK stress per group plus lifted inter-group edges, then SPOrE overlap removal; HOLA through `tools/hola`. |
+| `src/metrics` | `evaluateLayout` routes a layout, computes the metrics and scores them; every variant and both optimizer stages go through it. Hard: table overlaps, edges through a table interior, pairs of edges sharing a collinear segment (except a common tail into the same endpoint), edge ends off their field row. Soft: crossings, bends, length, bounding area and aspect ratio, foreign tables inside a group box, overlapping group boxes. Weights live in one object in `src/metrics/score.ts`. |
+| `src/render` | Static SVG (crow's-foot markers, TableGroup areas, edges with rounded bends; the SVG scales to fit its viewport) and the HTML pages. Metrics use the raw polylines. |
+| `src/engines` | ELK layered with TableGroups as compound nodes and fixed field ports; ELK stress per group plus lifted inter-group edges, then SPOrE overlap removal. Used as bench baselines and as optimizer start points. |
+| `src/baselines` | Hand layout from `.dbdiagram`; HOLA through `tools/hola`. |
+| `src/random` | Seeded RNG and string hash, shared by the optimizer and the blind-label shuffle. |
 | `src/optimizer` | Column layout optimizer, see below. |
 | `src/stability` | Schema edits (add table, add ref, rename field, delete field) and the re-layout scenarios. |
 | `src/bench`, `src/cli.ts` | Bench runner and CLI. |
@@ -58,7 +61,7 @@ All variants are routed by the same libavoid setup and scored by the same metric
 - **Start points.** ELK layered and ELK stress positions read back into column state, plus a BFS-ordered group grid.
 - **Search.** Simulated annealing per start point with seeded moves: move a table to another column or position in its block, swap tables, move or swap blocks, shift a table or block by a row, mirror a block's columns. 500 iterations per table, clamped to 4k-10k per start.
 - **Two-stage scoring.** Most iterations use the cheap estimate: Manhattan routes without obstacle avoidance, scored with the same metrics. Table hits are priced as detours there, not as hard violations. The 8 best structurally distinct candidates are then routed with libavoid and fully scored, and the best one gets a short libavoid-scored hill-climb: 12k routed edges of budget, 100-400 evaluations.
-- **Stability.** With `--prev`, the previous layout is read back into column state, new tables join their group block or the macro column of their most connected neighbour, and the score adds a displacement penalty (per moved table plus per distance). Annealing runs at a tenth of the usual temperature. Displacement is reported after median alignment, so a pure pan does not count.
+- **Stability.** With `--prev`, the previous layout is read back into column state, new tables join their group block or the macro column of their most connected neighbour, and the score adds a displacement penalty (per moved table plus per distance). Annealing runs at a tenth of the usual temperature. Displacement is reported after median alignment, so a pure pan does not count. The bench compares it with a fresh re-layout of the edited schema under the same seed, and reports the displacement between seed and seed + 1 on the unedited schema as the seed noise.
 - **Determinism.** A fixed seed gives identical positions, routes and scores; a test pins this.
 
 ## Development
