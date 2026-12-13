@@ -136,10 +136,19 @@ export function computeMetrics({
 }
 
 function countTableOverlaps(rects: Rect[]) {
+  const sorted = rects.toSorted((a, b) => a.x - b.x)
   let count = 0
-  rects.forEach((rect, index) => {
-    for (const other of rects.slice(index + 1))
+  sorted.forEach((rect, index) => {
+    for (
+      let otherIndex = index + 1;
+      otherIndex < sorted.length;
+      otherIndex += 1
+    ) {
+      const other = sorted[otherIndex]
+      if (other === undefined) break
+      if (other.x >= rect.x + rect.width) break
       if (getRectIntersectionArea(rect, other) > 0) count += 1
+    }
   })
   return count
 }
@@ -154,17 +163,51 @@ function countEdgesThroughTables({
   rects,
 }: CountEdgesThroughTablesInput) {
   let count = 0
-  for (const segments of segmentsByEdge)
-    for (const rect of rects)
-      if (
-        segments.some((segment) =>
+  for (const segments of segmentsByEdge) {
+    const edgeBox = getSegmentsBox(segments)
+    for (const rect of rects) {
+      if (isBoxSeparatedFromRect(edgeBox, rect)) continue
+      for (const segment of segments)
+        if (
           overlapsBoundingBox(segment, rect)
             ? doesSegmentEnterRect(segment, rect)
-            : false,
-        )
-      )
-        count += 1
+            : false
+        ) {
+          count += 1
+          break
+        }
+    }
+  }
   return count
+}
+
+interface SegmentsBox {
+  minX: number
+  maxX: number
+  minY: number
+  maxY: number
+}
+
+function getSegmentsBox(segments: Segment[]): SegmentsBox {
+  const box = {
+    minX: Infinity,
+    maxX: -Infinity,
+    minY: Infinity,
+    maxY: -Infinity,
+  }
+  for (const { a, b } of segments) {
+    box.minX = Math.min(box.minX, a.x, b.x)
+    box.maxX = Math.max(box.maxX, a.x, b.x)
+    box.minY = Math.min(box.minY, a.y, b.y)
+    box.maxY = Math.max(box.maxY, a.y, b.y)
+  }
+  return box
+}
+
+function isBoxSeparatedFromRect(box: SegmentsBox, rect: Rect) {
+  const separatedX = box.maxX <= rect.x ? true : box.minX >= rect.x + rect.width
+  if (separatedX) return true
+  return box.maxY <= rect.y ? true : box.minY >= rect.y + rect.height
 }
 
 function overlapsBoundingBox({ a, b }: Segment, rect: Rect) {
@@ -227,15 +270,20 @@ function isOnFieldRow({ point, refEnd, rectsByTable }: IsOnFieldRowInput) {
 
 function countCrossings(segmentsByEdge: Segment[][]) {
   const { horizontal, vertical } = getAxisSegments(segmentsByEdge)
+  const sortedVertical = vertical.toSorted((a, b) => a.fixed - b.fixed)
   const crossingPoints = new Set<string>()
-  for (const h of horizontal)
-    for (const v of vertical) {
+  for (const h of horizontal) {
+    const low = h.start + geometryTolerance
+    const high = h.end - geometryTolerance
+    for (
+      let index = findFirstAbove(sortedVertical, low);
+      index < sortedVertical.length;
+      index += 1
+    ) {
+      const v = sortedVertical[index]
+      if (v === undefined) break
+      if (v.fixed >= high) break
       if (h.edgeIndex === v.edgeIndex) continue
-      const insideHorizontal =
-        v.fixed > h.start + geometryTolerance
-          ? v.fixed < h.end - geometryTolerance
-          : false
-      if (!insideHorizontal) continue
       if (
         h.fixed > v.start + geometryTolerance
           ? h.fixed < v.end - geometryTolerance
@@ -243,5 +291,17 @@ function countCrossings(segmentsByEdge: Segment[][]) {
       )
         crossingPoints.add(`${Math.round(v.fixed)},${Math.round(h.fixed)}`)
     }
+  }
   return crossingPoints.size
+}
+
+function findFirstAbove(sorted: { fixed: number }[], value: number) {
+  let low = 0
+  let high = sorted.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if ((sorted[middle]?.fixed ?? Infinity) > value) high = middle
+    else low = middle + 1
+  }
+  return low
 }
