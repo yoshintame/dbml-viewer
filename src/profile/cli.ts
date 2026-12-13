@@ -7,21 +7,30 @@ import { match } from 'ts-pattern'
 import { findFixtures } from '#src/bench/index'
 import { getPositionsFromLayoutFile, parseLayoutFile } from '#src/layout/index'
 import { optimizeLayout, parseRefinePasses } from '#src/optimizer/index'
+import { renderSvg } from '#src/render/index'
 import { loadAvoid } from '#src/routing/index'
 import { parseDbml } from '#src/schema/index'
 
 import { renderCpuSummary, summarizeCpuProfile } from './cpu'
+import {
+  estimateHierarchical,
+  renderHierarchicalEstimate,
+} from './hierarchical'
 import { renderIncrementalReport, runIncremental } from './incremental'
 import { renderProfileReport } from './report'
+import { auditRouterOptions, measureRouterSession } from './router-spike'
 import { compareRouting } from './routing-comparison'
 import { type FixtureProfile, profileFixture, type ProfileOptions } from './run'
 import { getRoutingScene, serializeRoutingScene } from './scene'
 
 const usage = `Usage:
-  bun run profile [fixture...] [--scale 1] [--seeds 5] [--seed 1] [--inline] [--flat] [--refine-passes 3] [--cpu-prof] [--out out/profile]
+  bun run profile [fixture...] [--scale 1] [--seeds 5] [--seed 1] [--inline] [--flat] [--refine-passes 3] [--final-nudge] [--refine-prefilter 0] [--cpu-prof] [--out out/profile]
   bun run profile report [tag...] [--scale 1] [--seeds 5] [--inline] [--flat] [--out out/profile]
   bun run profile incremental <fixture> [--base layout.json] [--scale 1] [--refine-passes 3] [--skip-prev: greedy insertion only, no --prev or fresh re-layout]
-  bun run profile scene <fixture> --base layout.json [--repeat 20]`
+  bun run profile scene <fixture> --base layout.json [--repeat 20]
+  bun run profile router-options <fixture> --base layout.json [--repeat 20]
+  bun run profile router-session <fixture> --base layout.json [--repeat 20]
+  bun run profile hierarchical <fixture> [--seeds 1] [--seed 1]`
 
 if (import.meta.main) {
   const exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {
@@ -48,6 +57,8 @@ async function main(argv: string[]) {
       'skip-prev': { type: 'boolean', default: false },
       repeat: { type: 'string', default: '20' },
       'refine-passes': { type: 'string', default: '3' },
+      'final-nudge': { type: 'boolean', default: false },
+      'refine-prefilter': { type: 'string', default: '0' },
     },
   })
   if (values.help) {
@@ -56,7 +67,8 @@ async function main(argv: string[]) {
   }
   const [command, ...rest] = positionals
   const refinePasses = parseRefinePasses(values['refine-passes'])
-  if (refinePasses === undefined) {
+  const refinePrefilter = parseRefinePasses(values['refine-prefilter'])
+  if (refinePasses === undefined || refinePrefilter === undefined) {
     console.error(usage)
     return 2
   }
@@ -67,6 +79,7 @@ async function main(argv: string[]) {
     parallel: values['cpu-prof'] ? false : !values.inline,
     autoClusters: !values.flat,
     refinePasses,
+    tuning: { finalNudgeOnly: values['final-nudge'], refinePrefilter },
   }
   const tag = getRunTag(options)
   await mkdir(values.out, { recursive: true })
@@ -149,6 +162,62 @@ async function main(argv: string[]) {
       console.log({ written: reportPath })
       return 0
     })
+    .with('router-options', 'router-session', async (subcommand) => {
+      const [name] = rest
+      if (name === undefined || values.base === undefined) return 2
+      const fixture = await findFixture(name)
+      const schema = parseDbml({
+        name,
+        source: await Bun.file(fixture.dbmlPath).text(),
+      })
+      const positions = getPositionsFromLayoutFile(
+        parseLayoutFile(await Bun.file(values.base).text()),
+      )
+      const input = {
+        name,
+        avoid: await loadAvoid(),
+        schema,
+        positions,
+      }
+      const report =
+        subcommand === 'router-options'
+          ? auditRouterOptions({ ...input, repeat: Number(values.repeat) })
+          : measureRouterSession({ ...input, trials: Number(values.repeat) })
+      const reportPath = join(values.out, `${subcommand}.${name}.md`)
+      await Bun.write(reportPath, `${report}\n`)
+      console.log({ written: reportPath })
+      return 0
+    })
+    .with('hierarchical', async () => {
+      const [name] = rest
+      if (name === undefined) return 2
+      const fixture = await findFixture(name)
+      const schema = parseDbml({
+        name,
+        source: await Bun.file(fixture.dbmlPath).text(),
+      })
+      const estimate = await estimateHierarchical({
+        schema,
+        avoid: await loadAvoid(),
+        seed: options.seed,
+        seedCount: options.seedCount,
+      })
+      const reportPath = join(values.out, `hierarchical.${name}.md`)
+      await Bun.write(
+        reportPath,
+        `${renderHierarchicalEstimate(name, estimate)}\n`,
+      )
+      await Bun.write(
+        join(values.out, `hierarchical.${name}.layout.svg`),
+        renderSvg({
+          schema: estimate.schema,
+          positions: estimate.positions,
+          edges: estimate.edges,
+        }),
+      )
+      console.log({ written: reportPath })
+      return 0
+    })
     .with('report', async () => {
       const tags = rest.length === 0 ? [tag] : rest
       const profiles = (
@@ -196,6 +265,7 @@ function getRunTag({
   parallel,
   autoClusters,
   refinePasses,
+  tuning,
 }: ProfileOptions) {
   return [
     `s${iterationScale}`,
@@ -203,6 +273,8 @@ function getRunTag({
     parallel ? 'workers' : 'inline',
     ...(autoClusters ? [] : ['flat']),
     ...(refinePasses === 3 ? [] : [`r${refinePasses}`]),
+    ...(tuning.finalNudgeOnly ? ['fn'] : []),
+    ...(tuning.refinePrefilter > 0 ? [`pf${tuning.refinePrefilter}`] : []),
   ].join('-')
 }
 
@@ -250,6 +322,8 @@ async function runChild({
       ...(options.parallel ? [] : ['--inline']),
       ...(options.autoClusters ? [] : ['--flat']),
       `--refine-passes=${options.refinePasses}`,
+      ...(options.tuning.finalNudgeOnly ? ['--final-nudge'] : []),
+      `--refine-prefilter=${options.tuning.refinePrefilter}`,
     ],
     { stdout: 'inherit', stderr: 'inherit' },
   )
