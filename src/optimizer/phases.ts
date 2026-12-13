@@ -173,7 +173,7 @@ interface EvaluateStateInput {
   state: ColumnsState
 }
 
-function evaluateCheap({ context, state }: EvaluateStateInput) {
+export function evaluateCheap({ context, state }: EvaluateStateInput) {
   return measure('cheap.eval', () => {
     const positions = measure('cheap.realize', () =>
       realizeState({ state, tablesById: context.tablesById }),

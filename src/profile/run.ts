@@ -3,7 +3,11 @@ import type { Avoid } from 'libavoid-js'
 
 import { toLayoutFile } from '#src/layout/index'
 import type { Metrics } from '#src/metrics/index'
-import { optimizeLayout, type OptimizerStats } from '#src/optimizer/index'
+import {
+  optimizeLayout,
+  type OptimizerStats,
+  type OptimizerTuning,
+} from '#src/optimizer/index'
 import {
   getProbeSnapshot,
   measure,
@@ -21,6 +25,7 @@ export interface ProfileOptions {
   parallel: boolean
   autoClusters: boolean
   refinePasses: number
+  tuning: OptimizerTuning
 }
 
 export interface FixtureProfile {
@@ -70,6 +75,7 @@ export async function profileFixture({
     parallel: options.parallel,
     autoClusters: options.autoClusters,
     refinePasses: options.refinePasses,
+    tuning: options.tuning,
   })
   const optimizeMs = performance.now() - optimizedAt
   const probe = getProbeSnapshot()

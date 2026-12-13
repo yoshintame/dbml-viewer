@@ -18,6 +18,16 @@ export const optimizerConfig = {
   maxRefinePasses: 3,
 }
 
+export interface OptimizerTuning {
+  finalNudgeOnly: boolean
+  refinePrefilter: number
+}
+
+export const defaultOptimizerTuning: OptimizerTuning = {
+  finalNudgeOnly: false,
+  refinePrefilter: 0,
+}
+
 export function parseRefinePasses(value: string) {
   return /^\d+$/.test(value) ? Number(value) : undefined
 }

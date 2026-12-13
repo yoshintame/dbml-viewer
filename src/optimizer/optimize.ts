@@ -6,11 +6,20 @@ import type { EvaluatedLayout } from '#src/metrics/index'
 import { measure, measureAsync } from '#src/probe/index'
 import type { Cluster, Schema } from '#src/schema/index'
 
-import { optimizerConfig } from './config'
+import {
+  defaultOptimizerTuning,
+  optimizerConfig,
+  type OptimizerTuning,
+} from './config'
 import { getOptimizeMode } from './mode'
+import { evaluateCheap, evaluateFull, type FullCandidate } from './phases'
 import { evaluateStates, runSeedJobs } from './pool'
 import { refine } from './refine'
-import type { CandidateScore, SeedResult } from './search'
+import {
+  type CandidateScore,
+  createEvaluationContext,
+  type SeedResult,
+} from './search'
 
 export interface SeedSummary {
   seed: number
@@ -27,6 +36,7 @@ export interface OptimizerStats {
   seeds: SeedSummary[]
   bestSeed: number
   refine: RefineSummary
+  finalRoute?: FinalRouteSummary | undefined
 }
 
 export interface RefineSummary {
@@ -34,6 +44,12 @@ export interface RefineSummary {
   evaluations: number
   ms: number
   gain: number
+}
+
+export interface FinalRouteSummary {
+  ms: number
+  searchScore: number
+  finalScore: number
 }
 
 export interface OptimizeResult extends EvaluatedLayout {
@@ -52,6 +68,7 @@ interface OptimizeLayoutInput {
   parallel?: boolean | undefined
   autoClusters?: boolean | undefined
   refinePasses?: number | undefined
+  tuning?: Partial<OptimizerTuning> | undefined
 }
 
 export async function optimizeLayout({
@@ -64,8 +81,11 @@ export async function optimizeLayout({
   parallel = optimizerConfig.parallelSeeds,
   autoClusters = optimizerConfig.autoClusters,
   refinePasses = optimizerConfig.maxRefinePasses,
+  tuning: tuningOverrides,
 }: OptimizeLayoutInput): Promise<OptimizeResult> {
   const startedAt = performance.now()
+  const tuning = { ...defaultOptimizerTuning, ...tuningOverrides }
+  const routeOptions = { nudgedFallback: !tuning.finalNudgeOnly }
   const schema = autoClusters
     ? {
         ...input,
@@ -88,6 +108,7 @@ export async function optimizeLayout({
     runSeedJobs({
       jobs: seeds.map((jobSeed) => ({
         schema,
+        routeOptions,
         starts: mode.starts,
         iterations,
         temperatureScale: mode.temperatureScale,
@@ -105,9 +126,16 @@ export async function optimizeLayout({
       schema,
       start: winner.best,
       maxPasses: refinePasses,
+      prefilter: getRefinePrefilter({
+        schema,
+        avoid,
+        previous: mode.previous,
+        keep: tuning.refinePrefilter,
+      }),
       evaluateStates: (states) =>
         evaluateStates({
           schema,
+          routeOptions,
           previous: mode.previous,
           states,
           avoid,
@@ -116,10 +144,30 @@ export async function optimizeLayout({
     }),
   )
   const refineMs = performance.now() - refinedAt
-  const { best } = refined
+  const finalRoutedAt = performance.now()
+  const best = tuning.finalNudgeOnly
+    ? measure('final.route', () =>
+        evaluateFull({
+          context: createEvaluationContext({
+            schema,
+            avoid,
+            previous: mode.previous,
+          }),
+          state: refined.best.state,
+        }),
+      )
+    : refined.best
+  const finalRoute = tuning.finalNudgeOnly
+    ? {
+        ms: performance.now() - finalRoutedAt,
+        searchScore: refined.best.total,
+        finalScore: best.total,
+      }
+    : undefined
   const routingMs = [
     ...results.flatMap((result) => result.routingMs),
     ...refined.routingMs,
+    ...(tuning.finalNudgeOnly ? [best.routingMs] : []),
   ]
 
   return {
@@ -150,9 +198,32 @@ export async function optimizeLayout({
         passes: refined.passes,
         evaluations: refined.routingMs.length,
         ms: refineMs,
-        gain: winner.best.total - best.total,
+        gain: winner.best.total - refined.best.total,
       },
+      finalRoute,
     },
+  }
+}
+
+interface GetRefinePrefilterInput {
+  schema: Schema
+  avoid: Avoid
+  previous: Positions | undefined
+  keep: number
+}
+
+function getRefinePrefilter({
+  schema,
+  avoid,
+  previous,
+  keep,
+}: GetRefinePrefilterInput) {
+  if (keep <= 0) return undefined
+  const context = createEvaluationContext({ schema, avoid, previous })
+  return {
+    keep,
+    cheapScore: (state: FullCandidate['state']) =>
+      evaluateCheap({ context, state }),
   }
 }
 

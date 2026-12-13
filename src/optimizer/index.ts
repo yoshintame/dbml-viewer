@@ -1,5 +1,10 @@
 export { type Displacement, getDisplacement } from './displacement'
-export { optimizerConfig, parseRefinePasses } from './config'
+export {
+  defaultOptimizerTuning,
+  optimizerConfig,
+  type OptimizerTuning,
+  parseRefinePasses,
+} from './config'
 export {
   type OptimizeResult,
   type OptimizerStats,

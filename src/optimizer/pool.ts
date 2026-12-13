@@ -9,6 +9,7 @@ import {
   mergeProbeSnapshot,
   recordProbe,
 } from '#src/probe/index'
+import type { LibavoidRouteOptions } from '#src/routing/index'
 import type { Schema } from '#src/schema/index'
 
 import type { FullCandidate } from './phases'
@@ -75,6 +76,7 @@ export async function runSeedJobs({
 
 interface EvaluateStatesInput {
   schema: Schema
+  routeOptions: LibavoidRouteOptions
   previous: Positions | undefined
   states: ColumnsState[]
   avoid: Avoid
@@ -83,20 +85,24 @@ interface EvaluateStatesInput {
 
 export async function evaluateStates({
   schema,
+  routeOptions,
   previous,
   states,
   avoid,
   parallel,
 }: EvaluateStatesInput): Promise<FullCandidate[]> {
   if (!parallel)
-    return evaluateStatesJob({ job: { schema, previous, states }, avoid })
+    return evaluateStatesJob({
+      job: { schema, routeOptions, previous, states },
+      avoid,
+    })
   return runInBatches({
     items: states,
     run: (batch) =>
       enqueue((id) => ({
         id,
         kind: 'evaluate',
-        job: { schema, previous, states: batch },
+        job: { schema, routeOptions, previous, states: batch },
         profile: isProbeEnabled(),
       })) as Promise<FullCandidate[]>,
   })

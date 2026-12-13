@@ -27,11 +27,17 @@ export type EvaluateStates = (
   states: ColumnsState[],
 ) => Promise<FullCandidate[]>
 
+export interface RefinePrefilter {
+  keep: number
+  cheapScore: (state: ColumnsState) => number
+}
+
 interface RefineInput {
   schema: Schema
   start: FullCandidate
   evaluateStates: EvaluateStates
   maxPasses?: number | undefined
+  prefilter?: RefinePrefilter | undefined
 }
 
 export interface RefineResult {
@@ -45,6 +51,7 @@ export async function refine({
   start,
   evaluateStates,
   maxPasses = optimizerConfig.maxRefinePasses,
+  prefilter,
 }: RefineInput): Promise<RefineResult> {
   if (!Number.isInteger(maxPasses) || maxPasses < 0)
     throw new Error(`Invalid refinement pass cap ${maxPasses}`)
@@ -75,8 +82,11 @@ export async function refine({
       )
       if (states.length === 0) continue
       countProbe({ name: 'refine.batches', value: 1 })
+      const shortlist = measure('refine.prefilter', () =>
+        prefilterStates({ states, prefilter }),
+      )
       const proposals = await measureAsync('refine.evaluate-wall', () =>
-        evaluateStates(states),
+        evaluateStates(shortlist),
       )
       routingMs.push(...proposals.map((proposal) => proposal.routingMs))
       const winner = proposals.reduce(
@@ -94,6 +104,30 @@ export async function refine({
   }
 
   return { best, routingMs, passes }
+}
+
+interface PrefilterStatesInput {
+  states: ColumnsState[]
+  prefilter: RefinePrefilter | undefined
+}
+
+function prefilterStates({ states, prefilter }: PrefilterStatesInput) {
+  if (prefilter === undefined) return states
+  if (states.length <= prefilter.keep) return states
+  countProbe({
+    name: 'refine.prefiltered-out',
+    value: states.length - prefilter.keep,
+  })
+  return states
+    .map((state, index) => ({
+      state,
+      index,
+      score: prefilter.cheapScore(state),
+    }))
+    .toSorted((a, b) => a.score - b.score || a.index - b.index)
+    .slice(0, prefilter.keep)
+    .toSorted((a, b) => a.index - b.index)
+    .map(({ state }) => state)
 }
 
 interface GetRefineItemsInput {

@@ -3,7 +3,11 @@ import type { Avoid } from 'libavoid-js'
 import type { Positions } from '#src/geometry/index'
 import { evaluateLayout, type Metrics } from '#src/metrics/index'
 import { countProbe, measure } from '#src/probe/index'
-import { createLibavoidRouter } from '#src/routing/index'
+import {
+  createLibavoidRouter,
+  defaultLibavoidRouteOptions,
+  type LibavoidRouteOptions,
+} from '#src/routing/index'
 import type { Schema } from '#src/schema/index'
 
 import { getDisplacementPenalty, type StartState } from './mode'
@@ -19,6 +23,7 @@ import type { ColumnsState } from './state'
 
 export interface SeedJob {
   schema: Schema
+  routeOptions: LibavoidRouteOptions
   starts: StartState[]
   iterations: number
   temperatureScale: number
@@ -44,17 +49,19 @@ interface CreateEvaluationContextInput {
   schema: Schema
   avoid: Avoid
   previous: Positions | undefined
+  routeOptions?: LibavoidRouteOptions | undefined
 }
 
 export function createEvaluationContext({
   schema,
   avoid,
   previous,
+  routeOptions = defaultLibavoidRouteOptions,
 }: CreateEvaluationContextInput): EvaluationContext {
   return {
     schema,
     tablesById: new Map(schema.tables.map((table) => [table.id, table])),
-    route: createLibavoidRouter(avoid),
+    route: createLibavoidRouter(avoid, routeOptions),
     penalty: (positions: Positions) =>
       getDisplacementPenalty({ previous, next: positions }),
   }
@@ -66,8 +73,21 @@ interface RunSeedJobInput {
 }
 
 export function runSeedJob({ job, avoid }: RunSeedJobInput): SeedResult {
-  const { schema, starts, iterations, temperatureScale, previous, seed } = job
-  const context = createEvaluationContext({ schema, avoid, previous })
+  const {
+    schema,
+    routeOptions,
+    starts,
+    iterations,
+    temperatureScale,
+    previous,
+    seed,
+  } = job
+  const context = createEvaluationContext({
+    schema,
+    avoid,
+    previous,
+    routeOptions,
+  })
 
   const annealing = measure('anneal.total', () =>
     runAnnealing({
@@ -111,6 +131,7 @@ export function runSeedJob({ job, avoid }: RunSeedJobInput): SeedResult {
 
 export interface EvaluateStatesJob {
   schema: Schema
+  routeOptions: LibavoidRouteOptions
   previous: Positions | undefined
   states: ColumnsState[]
 }
@@ -128,6 +149,7 @@ export function evaluateStatesJob({
     schema: job.schema,
     avoid,
     previous: job.previous,
+    routeOptions: job.routeOptions,
   })
   return job.states.map((state) => evaluateFull({ context, state }))
 }

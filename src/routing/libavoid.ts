@@ -1,4 +1,4 @@
-import { type Avoid, AvoidLib } from 'libavoid-js'
+import { type Avoid, AvoidLib, type ConnRef, type Router } from 'libavoid-js'
 
 import {
   getFieldRowOffset,
@@ -7,6 +7,7 @@ import {
   isAxisAligned,
   type Point,
   type Positions,
+  type Rect,
   Side,
 } from '#src/geometry/index'
 import { countProbe, measure, recordProbe } from '#src/probe/index'
@@ -26,9 +27,20 @@ export async function loadAvoid() {
   return loadedAvoid
 }
 
-export function createLibavoidRouter(avoid: Avoid): RouteLayout {
+export interface LibavoidRouteOptions {
+  nudgedFallback: boolean
+}
+
+export const defaultLibavoidRouteOptions: LibavoidRouteOptions = {
+  nudgedFallback: true,
+}
+
+export function createLibavoidRouter(
+  avoid: Avoid,
+  options: LibavoidRouteOptions = defaultLibavoidRouteOptions,
+): RouteLayout {
   return ({ schema, positions }) =>
-    routeWithLibavoid({ avoid, schema, positions })
+    routeWithLibavoid({ avoid, schema, positions, options })
 }
 
 interface RouteWithLibavoidInput {
@@ -37,11 +49,16 @@ interface RouteWithLibavoidInput {
   positions: Positions
 }
 
+interface RouteWithLibavoidOptionsInput extends RouteWithLibavoidInput {
+  options: LibavoidRouteOptions
+}
+
 function routeWithLibavoid({
   avoid,
   schema,
   positions,
-}: RouteWithLibavoidInput): RoutedEdge[] {
+  options,
+}: RouteWithLibavoidOptionsInput): RoutedEdge[] {
   return measure('libavoid.layout', () => {
     const bundled = measure('libavoid.bundled-pass', () =>
       routeWithBuffers({
@@ -51,6 +68,7 @@ function routeWithLibavoid({
         bundleCommonPorts: true,
       }),
     )
+    if (!options.nudgedFallback) return bundled
     const bundledShared = measure('libavoid.shared-check', () =>
       countSharedSegments({ schema, edges: bundled }),
     )
@@ -125,7 +143,7 @@ function getBufferDistances() {
   return distances
 }
 
-interface AttemptedEdge extends RoutedEdge {
+export interface AttemptedEdge extends RoutedEdge {
   isValid: boolean
 }
 
@@ -142,99 +160,18 @@ function routeOnce({
 }: RouteOnceInput): AttemptedEdge[] {
   countProbe({ name: 'libavoid.routed-refs', value: schema.refs.length })
   const setupStartedAt = performance.now()
-  const rectsByTable = getTableRects({ schema, positions })
-  const router = new avoid.Router(avoid.RouterFlag.OrthogonalRouting)
+  const { router, connectors } = buildRouter({
+    avoid,
+    schema,
+    rectsByTable: getTableRects({ schema, positions }),
+    settings: {
+      ...defaultRouterSettings,
+      shapeBufferDistance: bufferDistance,
+      nudgeCommonEndPoint: !bundleCommonPorts,
+    },
+  })
 
   try {
-    router.setRoutingParameter(
-      avoid.RoutingParameter.shapeBufferDistance,
-      bufferDistance,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.idealNudgingDistance,
-      routingConfig.idealNudgingDistance,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.segmentPenalty,
-      routingConfig.segmentPenalty,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.crossingPenalty,
-      routingConfig.crossingPenalty,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.fixedSharedPathPenalty,
-      routingConfig.sharedPathPenalty,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes,
-      routingConfig.nudgeShapeSegments,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint,
-      !bundleCommonPorts,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.nudgeOrthogonalTouchingColinearSegments,
-      routingConfig.nudgeTouchingColinear,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.performUnifyingNudgingPreprocessingStep,
-      routingConfig.unifyingNudging,
-    )
-
-    const shapesByTable = new Map(
-      [...rectsByTable].map(
-        ([tableId, rect]) => [tableId, router.addShape(rect)] as const,
-      ),
-    )
-    const pinClassByPort = new Map<string, number>()
-
-    function getPinClass(tableId: string, fieldIndex: number) {
-      const key = `${tableId}#${fieldIndex}`
-      const existing = pinClassByPort.get(key)
-      if (existing !== undefined) return existing
-      const shape = shapesByTable.get(tableId)
-      const rect = rectsByTable.get(tableId)
-      if (shape === undefined || rect === undefined)
-        throw new Error(`Unknown table ${tableId}`)
-      const classId = pinClassByPort.size + 1
-      const y = getFieldRowOffset(fieldIndex)
-      for (const side of [Side.Left, Side.Right]) {
-        const pin = shape.addPin({
-          classId,
-          x: side === Side.Left ? 0 : 1,
-          y: y / rect.height,
-          proportional: true,
-          directions:
-            side === Side.Left
-              ? avoid.ConnDirFlag.ConnDirLeft
-              : avoid.ConnDirFlag.ConnDirRight,
-        })
-        pin.setExclusive(false)
-      }
-      pinClassByPort.set(key, classId)
-      return classId
-    }
-
-    const connectors = schema.refs.map((ref) => {
-      const sourceShape = shapesByTable.get(ref.source.tableId)
-      const targetShape = shapesByTable.get(ref.target.tableId)
-      if (sourceShape === undefined || targetShape === undefined)
-        throw new Error(`Unknown table in ${ref.id}`)
-      const connector = router.addConnector(
-        {
-          shape: sourceShape,
-          pin: getPinClass(ref.source.tableId, ref.source.fieldIndex),
-        },
-        {
-          shape: targetShape,
-          pin: getPinClass(ref.target.tableId, ref.target.fieldIndex),
-        },
-      )
-      return { refId: ref.id, connector }
-    })
-
     recordProbe({
       name: 'libavoid.router-setup',
       ms: performance.now() - setupStartedAt,
@@ -243,23 +180,187 @@ function routeOnce({
       router.processTransaction()
     })
 
-    return measure('libavoid.read-routes', () =>
-      connectors.map(({ refId, connector }) => {
-        const points = simplifyPolyline(
-          connector.displayRoute().map((point) => ({ x: point.x, y: point.y })),
-        )
-        return {
-          refId,
-          points,
-          isValid: connector.hasValidRoute() ? isOrthogonal(points) : false,
-        }
-      }),
-    )
+    return measure('libavoid.read-routes', () => readRoutes(connectors))
   } finally {
     measure('libavoid.router-delete', () => {
       router.delete()
     })
   }
+}
+
+export interface RouterSettings {
+  shapeBufferDistance: number
+  idealNudgingDistance: number
+  segmentPenalty: number
+  crossingPenalty: number
+  sharedPathPenalty: number
+  nudgeShapeSegments: boolean
+  nudgeCommonEndPoint: boolean
+  nudgeTouchingColinear: boolean
+  unifyingNudging: boolean
+  improveHyperedgeJunctions: boolean
+  penaliseSharedPathsAtConnEnds: boolean
+}
+
+export const defaultRouterSettings: RouterSettings = {
+  shapeBufferDistance: routingConfig.shapeBufferDistance,
+  idealNudgingDistance: routingConfig.idealNudgingDistance,
+  segmentPenalty: routingConfig.segmentPenalty,
+  crossingPenalty: routingConfig.crossingPenalty,
+  sharedPathPenalty: routingConfig.sharedPathPenalty,
+  nudgeShapeSegments: routingConfig.nudgeShapeSegments,
+  nudgeCommonEndPoint: false,
+  nudgeTouchingColinear: routingConfig.nudgeTouchingColinear,
+  unifyingNudging: routingConfig.unifyingNudging,
+  improveHyperedgeJunctions: true,
+  penaliseSharedPathsAtConnEnds: false,
+}
+
+export interface RoutedConnector {
+  refId: string
+  connector: ConnRef
+}
+
+interface BuildRouterInput {
+  avoid: Avoid
+  schema: Schema
+  rectsByTable: Map<string, Rect>
+  settings: RouterSettings
+}
+
+export function buildRouter({
+  avoid,
+  schema,
+  rectsByTable,
+  settings,
+}: BuildRouterInput) {
+  const router = new avoid.Router(avoid.RouterFlag.OrthogonalRouting)
+  applyRouterSettings({ avoid, router, settings })
+
+  const shapesByTable = new Map(
+    [...rectsByTable].map(
+      ([tableId, rect]) => [tableId, router.addShape(rect)] as const,
+    ),
+  )
+  const pinClassByPort = new Map<string, number>()
+
+  function getPinClass(tableId: string, fieldIndex: number) {
+    const key = `${tableId}#${fieldIndex}`
+    const existing = pinClassByPort.get(key)
+    if (existing !== undefined) return existing
+    const shape = shapesByTable.get(tableId)
+    const rect = rectsByTable.get(tableId)
+    if (shape === undefined || rect === undefined)
+      throw new Error(`Unknown table ${tableId}`)
+    const classId = pinClassByPort.size + 1
+    const y = getFieldRowOffset(fieldIndex)
+    for (const side of [Side.Left, Side.Right]) {
+      const pin = shape.addPin({
+        classId,
+        x: side === Side.Left ? 0 : 1,
+        y: y / rect.height,
+        proportional: true,
+        directions:
+          side === Side.Left
+            ? avoid.ConnDirFlag.ConnDirLeft
+            : avoid.ConnDirFlag.ConnDirRight,
+      })
+      pin.setExclusive(false)
+    }
+    pinClassByPort.set(key, classId)
+    return classId
+  }
+
+  const connectors: RoutedConnector[] = schema.refs.map((ref) => {
+    const sourceShape = shapesByTable.get(ref.source.tableId)
+    const targetShape = shapesByTable.get(ref.target.tableId)
+    if (sourceShape === undefined || targetShape === undefined)
+      throw new Error(`Unknown table in ${ref.id}`)
+    const connector = router.addConnector(
+      {
+        shape: sourceShape,
+        pin: getPinClass(ref.source.tableId, ref.source.fieldIndex),
+      },
+      {
+        shape: targetShape,
+        pin: getPinClass(ref.target.tableId, ref.target.fieldIndex),
+      },
+    )
+    return { refId: ref.id, connector }
+  })
+
+  return { router, shapesByTable, connectors }
+}
+
+interface ApplyRouterSettingsInput {
+  avoid: Avoid
+  router: Router
+  settings: RouterSettings
+}
+
+function applyRouterSettings({
+  avoid,
+  router,
+  settings,
+}: ApplyRouterSettingsInput) {
+  const { RoutingParameter, RoutingOption } = avoid
+  router.setRoutingParameter(
+    RoutingParameter.shapeBufferDistance,
+    settings.shapeBufferDistance,
+  )
+  router.setRoutingParameter(
+    RoutingParameter.idealNudgingDistance,
+    settings.idealNudgingDistance,
+  )
+  router.setRoutingParameter(
+    RoutingParameter.segmentPenalty,
+    settings.segmentPenalty,
+  )
+  router.setRoutingParameter(
+    RoutingParameter.crossingPenalty,
+    settings.crossingPenalty,
+  )
+  router.setRoutingParameter(
+    RoutingParameter.fixedSharedPathPenalty,
+    settings.sharedPathPenalty,
+  )
+  router.setRoutingOption(
+    RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes,
+    settings.nudgeShapeSegments,
+  )
+  router.setRoutingOption(
+    RoutingOption.nudgeSharedPathsWithCommonEndPoint,
+    settings.nudgeCommonEndPoint,
+  )
+  router.setRoutingOption(
+    RoutingOption.nudgeOrthogonalTouchingColinearSegments,
+    settings.nudgeTouchingColinear,
+  )
+  router.setRoutingOption(
+    RoutingOption.performUnifyingNudgingPreprocessingStep,
+    settings.unifyingNudging,
+  )
+  router.setRoutingOption(
+    RoutingOption.improveHyperedgeRoutesMovingJunctions,
+    settings.improveHyperedgeJunctions,
+  )
+  router.setRoutingOption(
+    RoutingOption.penaliseOrthogonalSharedPathsAtConnEnds,
+    settings.penaliseSharedPathsAtConnEnds,
+  )
+}
+
+export function readRoutes(connectors: RoutedConnector[]): AttemptedEdge[] {
+  return connectors.map(({ refId, connector }) => {
+    const points = simplifyPolyline(
+      connector.displayRoute().map((point) => ({ x: point.x, y: point.y })),
+    )
+    return {
+      refId,
+      points,
+      isValid: connector.hasValidRoute() ? isOrthogonal(points) : false,
+    }
+  })
 }
 
 function isOrthogonal(points: Point[]) {
