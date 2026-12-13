@@ -12,6 +12,10 @@ Well-known sample database schemas and open-source application schemas converted
 | `forem.dbml` | 136 | 143 (137 `>`, 6 `-`) | 0 | Forem (the platform behind dev.to): <https://github.com/forem/forem>, file `db/schema.rb` (commit `c92dfa9`, 2026-12-11) | AGPL-3.0. `LICENSE.md` in the repo is the plain GNU AGPL v3 text; `schema.rb` has no license header. |
 | `magento.dbml` | 255 | 328 (323 `>`, 5 `-`) | 26 | Magento Open Source 2.4: <https://github.com/magento/magento2>, files `app/code/Magento/<Module>/etc/db_schema.xml` for 26 modules (branch `2.4-develop`, commit `cac887c`, 2026-12-11) | OSL-3.0. `COPYING.txt` reads "Copyright © 2013-present Magento, Inc." and says each source file is licensed under OSL 3.0 (or the commercial MEE license, which does not apply to Open Source); `LICENSE.txt` has the OSL 3.0 text. The `db_schema.xml` headers say only "Copyright 2018 Adobe, All Rights Reserved". |
 
+## Licenses of the derived fixtures
+
+`forem.dbml` and `magento.dbml` are derived from AGPL-3.0 and OSL-3.0 sources and remain under those licenses: Forem under AGPL-3.0, Magento under OSL-3.0. Any license of this project does not apply to them. If the repository is ever published, ship the AGPL-3.0 and OSL-3.0 texts alongside them (for example in `fixtures/public/LICENSES/`) or leave these two fixtures out.
+
 ## Common conventions
 
 - One `Ref:` line per foreign key, written as `child.fk > parent.pk`. A `-` (one-to-one) is used only where the FK column is also unique or the primary key.
