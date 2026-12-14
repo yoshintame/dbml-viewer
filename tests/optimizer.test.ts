@@ -123,8 +123,9 @@ describe('determinism', () => {
     expect(first.score.total).toBe(
       Math.min(...first.stats.seeds.map(({ score }) => score)),
     )
+    expect(first.stats.finalRoute?.finalScore).toBe(first.score.total)
   }, 60_000)
-  test('the opt-in tunings stay deterministic, in workers and inline', async () => {
+  test('the tunings switched off stay deterministic, in workers and inline', async () => {
     const schema = await loadFixture('chinook')
     const avoid = await loadAvoid()
     const run = (parallel: boolean) =>
@@ -136,7 +137,7 @@ describe('determinism', () => {
         seedCount: 2,
         parallel,
         refinePasses: 1,
-        tuning: { finalNudgeOnly: true, refinePrefilter: 3 },
+        tuning: { finalNudgeOnly: false, refinePrefilter: 0 },
       })
     const [first, second, inline] = [
       await run(true),
@@ -150,7 +151,7 @@ describe('determinism', () => {
       expect(other.edges).toEqual(first.edges)
       expect(other.score).toEqual(first.score)
     }
-    expect(first.stats.finalRoute?.finalScore).toBe(first.score.total)
+    expect(first.stats.finalRoute).toBeUndefined()
   }, 60_000)
   test('profiling probes record phases without changing the result', async () => {
     const schema = await loadFixture('chinook')
@@ -162,6 +163,7 @@ describe('determinism', () => {
         seed: 3,
         iterationScale: quick,
         seedCount: 2,
+        tuning: { refinePrefilter: 0 },
       })
     const plain = await run()
     setProbeEnabled(true)

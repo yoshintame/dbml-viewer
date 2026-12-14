@@ -6,7 +6,11 @@ import { match } from 'ts-pattern'
 
 import { findFixtures } from '#src/bench/index'
 import { getPositionsFromLayoutFile, parseLayoutFile } from '#src/layout/index'
-import { optimizeLayout, parseRefinePasses } from '#src/optimizer/index'
+import {
+  defaultOptimizerTuning,
+  optimizeLayout,
+  parseRefinePasses,
+} from '#src/optimizer/index'
 import { renderSvg } from '#src/render/index'
 import { loadAvoid } from '#src/routing/index'
 import { parseDbml } from '#src/schema/index'
@@ -24,7 +28,7 @@ import { type FixtureProfile, profileFixture, type ProfileOptions } from './run'
 import { getRoutingScene, serializeRoutingScene } from './scene'
 
 const usage = `Usage:
-  bun run profile [fixture...] [--scale 1] [--seeds 5] [--seed 1] [--inline] [--flat] [--refine-passes 3] [--final-nudge] [--refine-prefilter 0] [--cpu-prof] [--out out/profile]
+  bun run profile [fixture...] [--scale 1] [--seeds 5] [--seed 1] [--inline] [--flat] [--refine-passes 3] [--final-nudge | --no-final-nudge] [--refine-prefilter 5] [--cpu-prof] [--out out/profile]
   bun run profile report [tag...] [--scale 1] [--seeds 5] [--inline] [--flat] [--out out/profile]
   bun run profile incremental <fixture> [--base layout.json] [--scale 1] [--refine-passes 3] [--skip-prev: greedy insertion only, no --prev or fresh re-layout]
   bun run profile scene <fixture> --base layout.json [--repeat 20]
@@ -44,6 +48,7 @@ async function main(argv: string[]) {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
+    allowNegative: true,
     options: {
       scale: { type: 'string', default: '1' },
       seeds: { type: 'string', default: '5' },
@@ -57,8 +62,14 @@ async function main(argv: string[]) {
       'skip-prev': { type: 'boolean', default: false },
       repeat: { type: 'string', default: '20' },
       'refine-passes': { type: 'string', default: '3' },
-      'final-nudge': { type: 'boolean', default: false },
-      'refine-prefilter': { type: 'string', default: '0' },
+      'final-nudge': {
+        type: 'boolean',
+        default: defaultOptimizerTuning.finalNudgeOnly,
+      },
+      'refine-prefilter': {
+        type: 'string',
+        default: String(defaultOptimizerTuning.refinePrefilter),
+      },
     },
   })
   if (values.help) {
@@ -273,8 +284,12 @@ function getRunTag({
     parallel ? 'workers' : 'inline',
     ...(autoClusters ? [] : ['flat']),
     ...(refinePasses === 3 ? [] : [`r${refinePasses}`]),
-    ...(tuning.finalNudgeOnly ? ['fn'] : []),
-    ...(tuning.refinePrefilter > 0 ? [`pf${tuning.refinePrefilter}`] : []),
+    ...(tuning.finalNudgeOnly === defaultOptimizerTuning.finalNudgeOnly
+      ? []
+      : [tuning.finalNudgeOnly ? 'fn' : 'no-fn']),
+    ...(tuning.refinePrefilter === defaultOptimizerTuning.refinePrefilter
+      ? []
+      : [`pf${tuning.refinePrefilter}`]),
   ].join('-')
 }
 
@@ -322,7 +337,7 @@ async function runChild({
       ...(options.parallel ? [] : ['--inline']),
       ...(options.autoClusters ? [] : ['--flat']),
       `--refine-passes=${options.refinePasses}`,
-      ...(options.tuning.finalNudgeOnly ? ['--final-nudge'] : []),
+      options.tuning.finalNudgeOnly ? '--final-nudge' : '--no-final-nudge',
       `--refine-prefilter=${options.tuning.refinePrefilter}`,
     ],
     { stdout: 'inherit', stderr: 'inherit' },

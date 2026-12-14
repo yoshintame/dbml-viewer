@@ -24,8 +24,8 @@ export interface OptimizerTuning {
 }
 
 export const defaultOptimizerTuning: OptimizerTuning = {
-  finalNudgeOnly: false,
-  refinePrefilter: 0,
+  finalNudgeOnly: true,
+  refinePrefilter: 5,
 }
 
 export function parseRefinePasses(value: string) {
