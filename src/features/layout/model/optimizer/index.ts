@@ -6,7 +6,7 @@ export {
   parseRefinePasses,
 } from './config'
 export { getFreshMode, getStabilityMode, type StartPositions } from './mode'
-export { evaluateCheap, evaluateFull, type FullCandidate } from './phases'
+export { evaluateCheap, type FullCandidate } from './phases'
 export { refine } from './refine'
 export {
   type CandidateScore,

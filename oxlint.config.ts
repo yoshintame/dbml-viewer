@@ -154,6 +154,7 @@ export default defineConfig({
       files: [
         'src/adapters/worker-pool/pool.ts',
         'src/worker/handle-requests.ts',
+        'tests/fakes/flaky-worker.ts',
       ],
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
     },

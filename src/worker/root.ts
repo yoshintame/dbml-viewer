@@ -4,6 +4,7 @@ import { handleWorkerRequests } from './handle-requests'
 
 export function startWorker() {
   handleWorkerRequests({
-    loadRouter: async () => createLibavoidRouter(await loadAvoid()),
+    loadRouter: async (skippedPasses) =>
+      createLibavoidRouter(await loadAvoid(), { skippedPasses }),
   })
 }

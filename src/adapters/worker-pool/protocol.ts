@@ -5,21 +5,25 @@ import type {
 } from '#src/features/layout/index'
 import type { ProbeSnapshot } from '#src/shared/probe/index'
 
-export type WorkerRequest =
-  | { id: number; kind: 'seed'; job: SeedJob; profile: boolean }
-  | { id: number; kind: 'evaluate'; job: EvaluateStatesJob; profile: boolean }
-  | {
-      id: number
-      kind: 'evaluate-positions'
-      job: EvaluatePositionsJob
-      profile: boolean
-    }
+interface RequestBase {
+  id: number
+  profile: boolean
+  skippedPasses: string[]
+}
+
+export type WorkerRequest = RequestBase &
+  (
+    | { kind: 'seed'; job: SeedJob }
+    | { kind: 'evaluate'; job: EvaluateStatesJob }
+    | { kind: 'evaluate-positions'; job: EvaluatePositionsJob }
+  )
 
 export interface WorkerResponse {
   id: number
   result?: unknown
   error?: string
-  profile?: WorkerProfile
+  profile?: WorkerProfile | undefined
+  crashedPasses?: string[]
 }
 
 export interface WorkerProfile {

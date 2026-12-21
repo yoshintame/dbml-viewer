@@ -18,36 +18,73 @@ import type { WorkerProfile, WorkerRequest, WorkerResponse } from './protocol'
 interface Pending {
   resolve: (result: unknown) => void
   reject: (error: Error) => void
-  kind: WorkerRequest['kind']
+  request: WorkerRequest
+  attempts: number
   enqueuedAt: number
   postedAt: number
 }
 
 interface PooledWorker {
   worker: Worker
-  busy: boolean
+  requestId: number | undefined
+  isRetired: boolean
 }
 
-export function createWorkerPool({ workerUrl }: { workerUrl: URL }) {
+const maxAttempts = 4
+
+interface ReceiveInput {
+  pooled: PooledWorker
+  response: WorkerResponse
+}
+
+interface SettleInput {
+  pending: Pending
+  response: WorkerResponse
+}
+
+interface FailWorkerInput {
+  pooled: PooledWorker
+  reason: string
+}
+
+interface SettleFailedInput {
+  pending: Pending
+  reason: string
+}
+
+interface RetryInput {
+  pending: Pending
+  skippedPasses: string[]
+}
+
+interface CreateWorkerPoolInput {
+  workerUrl: URL
+  size?: number | undefined
+}
+
+export function createWorkerPool({
+  workerUrl,
+  size = getDefaultPoolSize(),
+}: CreateWorkerPoolInput) {
   const pendingById = new Map<number, Pending>()
-  const pool: PooledWorker[] = []
-  const queue: WorkerRequest[] = []
+  let pool: PooledWorker[] = []
+  const queue: number[] = []
   let nextId = 0
 
   function enqueue(createRequest: (id: number) => WorkerRequest) {
     const id = nextId
     nextId += 1
     return new Promise<unknown>((resolve, reject) => {
-      const request = createRequest(id)
       const enqueuedAt = performance.now()
       pendingById.set(id, {
         resolve,
         reject,
-        kind: request.kind,
+        request: createRequest(id),
+        attempts: 1,
         enqueuedAt,
         postedAt: enqueuedAt,
       })
-      queue.push(request)
+      queue.push(id)
       dispatch()
     })
   }
@@ -55,45 +92,116 @@ export function createWorkerPool({ workerUrl }: { workerUrl: URL }) {
   function dispatch() {
     ensurePool()
     for (const pooled of pool) {
-      if (pooled.busy) continue
-      const request = queue.shift()
-      if (request === undefined) return
-      pooled.busy = true
+      if (pooled.requestId !== undefined) continue
+      const id = queue.shift()
+      if (id === undefined) return
+      const pending = pendingById.get(id)
+      if (pending === undefined) continue
+      pooled.requestId = id
       pooled.worker.ref()
-      postRequest({
-        worker: pooled.worker,
-        request,
-        pending: pendingById.get(request.id),
-      })
+      postRequest({ worker: pooled.worker, request: pending.request, pending })
     }
   }
 
   function ensurePool() {
-    while (pool.length < getPoolSize()) {
-      const worker = new Worker(workerUrl.href)
-      const pooled = { worker, busy: false }
-      worker.addEventListener(
-        'message',
-        (event: MessageEvent<WorkerResponse>) => {
-          const { id, result, error, profile } = event.data
-          pooled.busy = false
-          worker.unref()
-          const pending = pendingById.get(id)
-          pendingById.delete(id)
-          if (profile !== undefined)
-            recordWorkerProfile({
-              profile,
-              pending,
-              receivedAt: performance.now(),
-            })
-          if (error === undefined) pending?.resolve(result)
-          else pending?.reject(new Error(error))
-          dispatch()
-        },
-      )
-      worker.unref()
-      pool.push(pooled)
+    while (pool.length < size) pool.push(startWorker())
+  }
+
+  function startWorker(): PooledWorker {
+    const worker = new Worker(workerUrl.href)
+    const pooled: PooledWorker = {
+      worker,
+      requestId: undefined,
+      isRetired: false,
     }
+    worker.addEventListener(
+      'message',
+      (event: MessageEvent<WorkerResponse>) => {
+        receive({ pooled, response: event.data })
+      },
+    )
+    worker.addEventListener('error', (event: ErrorEvent) => {
+      event.preventDefault()
+      failWorker({ pooled, reason: event.message })
+    })
+    worker.addEventListener('close', () => {
+      failWorker({ pooled, reason: 'the worker exited' })
+    })
+    worker.unref()
+    return pooled
+  }
+
+  function receive({ pooled, response }: ReceiveInput) {
+    if (pooled.isRetired) return
+    const { crashedPasses = [] } = response
+    const pending = pendingById.get(response.id)
+    pooled.requestId = undefined
+    if (response.profile !== undefined)
+      recordWorkerProfile({
+        profile: response.profile,
+        pending,
+        receivedAt: performance.now(),
+      })
+    if (crashedPasses.length > 0) {
+      countProbe({ name: 'pool.router-crashes', value: crashedPasses.length })
+      retire(pooled)
+    } else pooled.worker.unref()
+
+    if (pending !== undefined) settle({ pending, response })
+    dispatch()
+  }
+
+  function settle({ pending, response }: SettleInput) {
+    const { crashedPasses = [] } = response
+    const isRetried =
+      crashedPasses.length === 0
+        ? false
+        : retry({ pending, skippedPasses: crashedPasses })
+    if (isRetried) return
+    pendingById.delete(pending.request.id)
+    if (response.error === undefined) pending.resolve(response.result)
+    else pending.reject(new Error(response.error))
+  }
+
+  function failWorker({ pooled, reason }: FailWorkerInput) {
+    if (pooled.isRetired) return
+    const pending =
+      pooled.requestId === undefined
+        ? undefined
+        : pendingById.get(pooled.requestId)
+    retire(pooled)
+    if (pending !== undefined) settleFailed({ pending, reason })
+    dispatch()
+  }
+
+  function settleFailed({ pending, reason }: SettleFailedInput) {
+    if (retry({ pending, skippedPasses: [] })) return
+    pendingById.delete(pending.request.id)
+    pending.reject(
+      new Error(
+        `A worker died ${maxAttempts} times on a ${pending.request.kind} request: ${reason}`,
+      ),
+    )
+  }
+
+  function retire(pooled: PooledWorker) {
+    pooled.isRetired = true
+    pooled.requestId = undefined
+    pool = pool.filter((other) => other !== pooled)
+    pooled.worker.terminate()
+  }
+
+  function retry({ pending, skippedPasses }: RetryInput) {
+    if (pending.attempts >= maxAttempts) return false
+    pending.attempts += 1
+    pending.request = {
+      ...pending.request,
+      skippedPasses: [
+        ...new Set([...pending.request.skippedPasses, ...skippedPasses]),
+      ],
+    }
+    queue.unshift(pending.request.id)
+    return true
   }
 
   return {
@@ -106,11 +214,13 @@ export function createWorkerPool({ workerUrl }: { workerUrl: URL }) {
               kind: 'seed',
               job,
               profile: isProbeEnabled(),
+              skippedPasses: [],
             })) as Promise<SeedResult>,
         ),
       ),
     evaluateStates: ({ states, ...job }) =>
       runInBatches({
+        size,
         items: states,
         run: (batch) =>
           enqueue((id) => ({
@@ -118,10 +228,12 @@ export function createWorkerPool({ workerUrl }: { workerUrl: URL }) {
             kind: 'evaluate',
             job: { ...job, states: batch },
             profile: isProbeEnabled(),
+            skippedPasses: [],
           })) as Promise<FullCandidate[]>,
       }),
     evaluatePositions: ({ layouts, ...job }) =>
       runInBatches({
+        size,
         items: layouts,
         run: (batch) =>
           enqueue((id) => ({
@@ -129,21 +241,24 @@ export function createWorkerPool({ workerUrl }: { workerUrl: URL }) {
             kind: 'evaluate-positions',
             job: { ...job, layouts: batch },
             profile: isProbeEnabled(),
+            skippedPasses: [],
           })) as Promise<PositionsScore[]>,
       }),
   } satisfies EvaluationPool
 }
 
 interface RunInBatchesInput<Item, Result> {
+  size: number
   items: Item[]
   run: (batch: Item[]) => Promise<Result[]>
 }
 
 async function runInBatches<Item, Result>({
+  size,
   items,
   run,
 }: RunInBatchesInput<Item, Result>) {
-  const batchCount = Math.min(items.length, getPoolSize())
+  const batchCount = Math.min(items.length, size)
   const batches = Array.from({ length: batchCount }, (_, batchIndex) =>
     items.filter((_, index) => index % batchCount === batchIndex),
   )
@@ -154,7 +269,7 @@ async function runInBatches<Item, Result>({
   })
 }
 
-function getPoolSize() {
+function getDefaultPoolSize() {
   return Math.max(1, Math.min(8, navigator.hardwareConcurrency - 1))
 }
 
@@ -182,7 +297,7 @@ function postRequest({ worker, request, pending }: PostRequestInput) {
   if (pending === undefined) return
   pending.postedAt = postedAt
   recordProbe({
-    name: `pool.${pending.kind}.queue-wait`,
+    name: `pool.${pending.request.kind}.queue-wait`,
     ms: postedAt - pending.enqueuedAt,
   })
 }
@@ -200,7 +315,7 @@ function recordWorkerProfile({
 }: RecordWorkerProfileInput) {
   mergeProbeSnapshot(profile.snapshot)
   if (pending === undefined) return
-  const prefix = `pool.${pending.kind}`
+  const prefix = `pool.${pending.request.kind}`
   countProbe({ name: `${prefix}.response-bytes`, value: profile.resultBytes })
   recordProbe({ name: `${prefix}.worker-load`, ms: profile.loadMs })
   recordProbe({ name: `${prefix}.worker-compute`, ms: profile.computeMs })

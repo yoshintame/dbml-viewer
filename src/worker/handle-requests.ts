@@ -5,6 +5,7 @@ import { match } from 'ts-pattern'
 import type {
   WorkerProfile,
   WorkerRequest,
+  WorkerResponse,
 } from '#src/adapters/worker-pool/index'
 import {
   evaluatePositionsJob,
@@ -20,8 +21,12 @@ import {
 
 declare const self: Worker
 
+interface CrashReportingRouter extends EdgeRouter {
+  getCrashedPasses: () => string[]
+}
+
 interface WorkerDeps {
-  loadRouter: () => Promise<EdgeRouter>
+  loadRouter: (skippedPasses: string[]) => Promise<CrashReportingRouter>
 }
 
 export function handleWorkerRequests({ loadRouter }: WorkerDeps) {
@@ -30,8 +35,8 @@ export function handleWorkerRequests({ loadRouter }: WorkerDeps) {
     const receivedAt = performance.now()
     setProbeEnabled(request.profile)
     resetProbe()
-    loadRouter()
-      .then(({ routeEdges }) => {
+    loadRouter(request.skippedPasses)
+      .then(({ routeEdges, getCrashedPasses }) => {
         const startedAt = performance.now()
         const result = match(request)
           .with({ kind: 'seed' }, ({ job }) => runSeedJob({ job, routeEdges }))
@@ -45,10 +50,18 @@ export function handleWorkerRequests({ loadRouter }: WorkerDeps) {
         const profile = request.profile
           ? getWorkerProfile({ result, receivedAt, startedAt })
           : undefined
-        self.postMessage({ id: request.id, result, profile })
+        self.postMessage({
+          id: request.id,
+          result,
+          profile,
+          crashedPasses: getCrashedPasses(),
+        } satisfies WorkerResponse)
       })
       .catch((error: unknown) => {
-        self.postMessage({ id: request.id, error: String(error) })
+        self.postMessage({
+          id: request.id,
+          error: String(error),
+        } satisfies WorkerResponse)
       })
   })
 }

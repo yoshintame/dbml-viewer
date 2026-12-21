@@ -18,8 +18,23 @@ import {
 import type { Schema } from '#src/features/schema/index'
 import type { EdgeRouter } from '#src/ports'
 import { countProbe, measure, recordProbe } from '#src/shared/probe/index'
+import { hashText } from '#src/shared/random/index'
 
 let loadedAvoid: Avoid | undefined
+const abortedInstances = new WeakSet<Avoid>()
+
+enum RoutingPass {
+  Bundled = 'bundled',
+  Nudged = 'nudged',
+}
+
+interface LibavoidRouter extends EdgeRouter {
+  getCrashedPasses: () => string[]
+}
+
+interface LibavoidRouterOptions {
+  skippedPasses?: string[] | undefined
+}
 
 export async function loadAvoid() {
   if (loadedAvoid !== undefined) return loadedAvoid
@@ -28,11 +43,27 @@ export async function loadAvoid() {
   return loadedAvoid
 }
 
-export function createLibavoidRouter(avoid: Avoid) {
+export function createLibavoidRouter(
+  avoid: Avoid,
+  { skippedPasses = [] }: LibavoidRouterOptions = {},
+) {
+  const crashedPasses: string[] = []
+  const guard = {
+    avoid,
+    skippedPasses: new Set(skippedPasses),
+    crashedPasses,
+  }
   return {
     routeEdges: ({ schema, positions, nudgedFallback }) =>
-      routeWithLibavoid({ avoid, schema, positions, nudgedFallback }),
-  } satisfies EdgeRouter
+      routeWithLibavoid({ guard, schema, positions, nudgedFallback }),
+    getCrashedPasses: () => [...crashedPasses],
+  } satisfies LibavoidRouter
+}
+
+interface CrashGuard {
+  avoid: Avoid
+  skippedPasses: Set<string>
+  crashedPasses: string[]
 }
 
 interface RouteWithLibavoidInput {
@@ -41,23 +72,35 @@ interface RouteWithLibavoidInput {
   positions: Positions
 }
 
-interface RouteWithLibavoidOptionsInput extends RouteWithLibavoidInput {
+interface RouteWithLibavoidOptionsInput {
+  guard: CrashGuard
+  schema: Schema
+  positions: Positions
   nudgedFallback: boolean
 }
 
 function routeWithLibavoid({
-  avoid,
+  guard,
   schema,
   positions,
   nudgedFallback,
 }: RouteWithLibavoidOptionsInput): RoutedEdge[] {
+  const { avoid } = guard
   return measure('libavoid.layout', () => {
     const bundled = measure('libavoid.bundled-pass', () =>
-      routeWithBuffers({
-        avoid,
+      runGuardedPass({
+        guard,
+        pass: RoutingPass.Bundled,
         schema,
         positions,
-        bundleCommonPorts: true,
+        run: () =>
+          routeWithBuffers({
+            avoid,
+            schema,
+            positions,
+            bundleCommonPorts: true,
+          }),
+        fallback: () => routeManhattan({ schema, positions }),
       }),
     )
     if (!nudgedFallback) return bundled
@@ -67,11 +110,19 @@ function routeWithLibavoid({
     if (bundledShared === 0) return bundled
 
     const nudged = measure('libavoid.nudged-pass', () =>
-      routeWithBuffers({
-        avoid,
+      runGuardedPass({
+        guard,
+        pass: RoutingPass.Nudged,
         schema,
         positions,
-        bundleCommonPorts: false,
+        run: () =>
+          routeWithBuffers({
+            avoid,
+            schema,
+            positions,
+            bundleCommonPorts: false,
+          }),
+        fallback: () => bundled,
       }),
     )
     return measure('libavoid.shared-check', () =>
@@ -80,6 +131,66 @@ function routeWithLibavoid({
       ? nudged
       : bundled
   })
+}
+
+interface RunGuardedPassInput {
+  guard: CrashGuard
+  pass: RoutingPass
+  schema: Schema
+  positions: Positions
+  run: () => RoutedEdge[]
+  fallback: () => RoutedEdge[]
+}
+
+function runGuardedPass({
+  guard,
+  pass,
+  schema,
+  positions,
+  run,
+  fallback,
+}: RunGuardedPassInput) {
+  const isSkipped = abortedInstances.has(guard.avoid)
+    ? true
+    : guard.skippedPasses.size === 0
+      ? false
+      : guard.skippedPasses.has(getPassKey({ pass, schema, positions }))
+  if (isSkipped) return fallback()
+
+  try {
+    return run()
+  } catch (error) {
+    if (!isWasmAbort(error)) throw error
+    abortedInstances.add(guard.avoid)
+    guard.crashedPasses.push(getPassKey({ pass, schema, positions }))
+    countProbe({ name: 'libavoid.crashes', value: 1 })
+    return fallback()
+  }
+}
+
+function isWasmAbort(error: unknown) {
+  return error instanceof WebAssembly.RuntimeError
+    ? true
+    : /abort/i.test(String(error))
+}
+
+interface GetPassKeyInput {
+  pass: RoutingPass
+  schema: Schema
+  positions: Positions
+}
+
+function getPassKey({ pass, schema, positions }: GetPassKeyInput) {
+  const scene = JSON.stringify([
+    [...getTableRects({ schema, positions })],
+    schema.refs.map(({ source, target }) => [
+      source.tableId,
+      source.fieldIndex,
+      target.tableId,
+      target.fieldIndex,
+    ]),
+  ])
+  return `${pass}:${hashText(scene)}`
 }
 
 interface RouteWithBuffersInput extends RouteWithLibavoidInput {

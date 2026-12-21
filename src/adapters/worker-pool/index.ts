@@ -1,2 +1,2 @@
 export { createWorkerPool } from './pool'
-export type { WorkerProfile, WorkerRequest } from './protocol'
+export type { WorkerProfile, WorkerRequest, WorkerResponse } from './protocol'

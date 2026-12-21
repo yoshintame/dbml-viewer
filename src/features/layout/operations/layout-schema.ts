@@ -6,7 +6,6 @@ import {
   createEvaluationContext,
   defaultOptimizerTuning,
   evaluateCheap,
-  evaluateFull,
   type FullCandidate,
   getFreshMode,
   getStabilityMode,
@@ -16,6 +15,7 @@ import {
   type SeedResult,
   type StartPositions,
 } from '#src/features/layout/model/optimizer/index'
+import { defaultRouteOptions } from '#src/features/layout/model/routing/index'
 import type { Cluster, Schema } from '#src/features/schema/index'
 import type { EdgeRouter, EvaluationPool, StartLayouts } from '#src/ports'
 import { measure, measureAsync } from '#src/shared/probe/index'
@@ -154,13 +154,10 @@ export async function layoutSchema(
   const refineMs = performance.now() - refinedAt
   const finalRoutedAt = performance.now()
   const best = tuning.finalNudgeOnly
-    ? measure('final.route', () =>
-        evaluateFull({
-          context: createEvaluationContext({
-            schema,
-            routeEdges: router.routeEdges,
-            previous: mode.previous,
-          }),
+    ? await measureAsync('final.route', () =>
+        routeFinalState(pool, {
+          schema,
+          previous: mode.previous,
           state: refined.best.state,
         }),
       )
@@ -211,6 +208,26 @@ export async function layoutSchema(
       finalRoute,
     },
   }
+}
+
+interface RouteFinalStateInput {
+  schema: Schema
+  previous: Positions | undefined
+  state: FullCandidate['state']
+}
+
+async function routeFinalState(
+  pool: EvaluationPool,
+  { schema, previous, state }: RouteFinalStateInput,
+) {
+  const [routed] = await pool.evaluateStates({
+    schema,
+    routeOptions: defaultRouteOptions,
+    previous,
+    states: [state],
+  })
+  if (routed === undefined) throw new Error('The pool routed no final layout')
+  return routed
 }
 
 interface GetStartPositionsInput {
