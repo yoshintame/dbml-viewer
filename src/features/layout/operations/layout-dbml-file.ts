@@ -23,7 +23,7 @@ interface LayoutDbmlFileInput {
   seed: number
 }
 
-export interface LaidOutDbmlFile {
+interface LaidOutDbmlFile {
   schema: Schema
   result: OptimizeResult
   displacement: Displacement | undefined

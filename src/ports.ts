@@ -9,6 +9,11 @@ import type {
   SeedJob,
   SeedResult,
 } from '#src/features/layout/index'
+import type {
+  FixtureProfile,
+  ProfileOptions,
+  ProfileRun,
+} from '#src/features/profile/index'
 import type { Schema } from '#src/features/schema/index'
 
 export interface EdgeRouter {
@@ -35,4 +40,24 @@ export interface DiagramStore {
   readLayout: (path: string) => Promise<LayoutFile>
   writeLayout: (request: { path: string; layout: LayoutFile }) => Promise<void>
   writeSvg: (request: { path: string; svg: string }) => Promise<void>
+}
+
+export interface ProfileRuns {
+  runChild: (request: {
+    run: ProfileRun
+    options: ProfileOptions
+    cpuProfile: boolean
+  }) => Promise<number>
+  readProfile: (run: ProfileRun) => Promise<FixtureProfile>
+  writeProfile: (request: {
+    run: ProfileRun
+    profile: FixtureProfile
+  }) => Promise<void>
+  readProfiles: (tag: string) => Promise<FixtureProfile[]>
+  readCpuProfile: (run: ProfileRun) => Promise<string>
+  writeCpuSummary: (request: {
+    run: ProfileRun
+    summary: string
+  }) => Promise<void>
+  writeReport: (request: { name: string; report: string }) => Promise<string>
 }

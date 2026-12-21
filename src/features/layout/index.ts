@@ -1,7 +1,6 @@
 export { inferClusters } from './model/analysis/index'
 export { applySchemaEdit, SchemaEdit } from './model/edits'
 export {
-  getPositionsFromLayoutFile,
   type LayoutFile,
   layoutFileSchema,
   parseLayoutFile,
@@ -70,7 +69,6 @@ export {
 } from './model/routing/index'
 export { createInlinePool } from './operations/inline-pool'
 export {
-  type LaidOutDbmlFile,
   layoutDbmlFile,
   type LayoutFileDeps,
 } from './operations/layout-dbml-file'

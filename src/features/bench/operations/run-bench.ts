@@ -13,10 +13,9 @@ import {
   layoutSchema,
   type Positions,
 } from '#src/features/layout/index'
-import { parseDbml } from '#src/features/schema/index'
 import { createRandom, hashString } from '#src/shared/random/index'
 
-import { findFixtures } from './fixtures'
+import { findFixtures, readFixtureSchema } from './fixtures'
 import { prepareBenchOutDir } from './out-dir'
 import {
   writeIndex,
@@ -76,10 +75,7 @@ async function runFixture({
   iterationScale,
   refinePasses,
 }: RunFixtureInput): Promise<SchemaResult> {
-  const schema = parseDbml({
-    name: fixture.name,
-    source: await Bun.file(fixture.dbmlPath).text(),
-  })
+  const schema = await readFixtureSchema(fixture)
   const results: VariantResult[] = []
   const route = getRouteLayout({ routeEdges: deps.router.routeEdges })
 

@@ -1,6 +1,9 @@
-export { renderCpuSummary, summarizeCpuProfile } from './model/cpu'
-export type { FixtureProfile, ProfileOptions } from './model/fixture-profile'
-export { renderProfileReport } from './model/report'
+export type {
+  FixtureProfile,
+  ProfileOptions,
+  ProfileRun,
+} from './model/fixture-profile'
+export { getRunTag } from './model/fixture-profile'
 export {
   estimateHierarchical,
   renderHierarchicalEstimate,
@@ -10,3 +13,4 @@ export {
   runIncremental,
 } from './operations/incremental'
 export { profileFixture } from './operations/profile-fixture'
+export { reportProfiles, runProfiles } from './operations/profile-runs'
