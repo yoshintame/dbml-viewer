@@ -16,7 +16,7 @@ import {
 } from '#src/features/layout/index'
 import type { Cluster, Schema, Table } from '#src/features/schema/index'
 
-export interface IncrementalOutcome {
+interface IncrementalOutcome {
   name: string
   ms: number
   phasesMs: Record<string, number>

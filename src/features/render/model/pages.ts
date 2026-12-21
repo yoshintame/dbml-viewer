@@ -1,7 +1,7 @@
 import { escapeXmlAttribute, escapeXmlText } from './escape'
 import { renderViewerPage } from './viewer-page'
 
-export interface ComparisonPanel {
+interface ComparisonPanel {
   label: string
   svgFile: string
   viewFile: string

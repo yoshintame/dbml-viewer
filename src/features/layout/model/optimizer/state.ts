@@ -19,7 +19,7 @@ export interface TableBlock {
   offsetRows: number
 }
 
-export interface ContainerBlock {
+interface ContainerBlock {
   kind: 'container'
   id: string
   groupId: string

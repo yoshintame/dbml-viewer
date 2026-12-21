@@ -13,7 +13,7 @@ import {
   type TableBlock,
 } from './state'
 
-export const moveLimits = {
+const moveLimits = {
   maxTableOffsetRows: 8,
   maxBlockOffsetRows: 10,
 } as const

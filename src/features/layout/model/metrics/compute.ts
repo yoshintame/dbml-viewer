@@ -25,14 +25,14 @@ import { measure } from '#src/shared/probe/index'
 
 import { getAffinityDistance } from './affinity'
 
-export interface HardMetrics {
+interface HardMetrics {
   tableOverlaps: number
   edgesThroughTables: number
   sharedSegments: number
   endpointsOffRow: number
 }
 
-export interface SoftMetrics {
+interface SoftMetrics {
   crossings: number
   bends: number
   length: number

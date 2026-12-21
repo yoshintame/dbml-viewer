@@ -26,11 +26,9 @@ type RefineItem =
   | { kind: 'table'; tableId: string }
   | { kind: 'block'; blockId: string }
 
-export type EvaluateStates = (
-  states: ColumnsState[],
-) => Promise<FullCandidate[]>
+type EvaluateStates = (states: ColumnsState[]) => Promise<FullCandidate[]>
 
-export interface RefinePrefilter {
+interface RefinePrefilter {
   keep: number
   cheapScore: (state: ColumnsState) => number
 }
