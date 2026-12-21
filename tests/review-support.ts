@@ -9,7 +9,7 @@ import {
 import type {
   ReviewDeps,
   ReviewEntry,
-  ReviewEvent,
+  SchemaPageState,
 } from '#src/features/review/index'
 import { parseDbml } from '#src/features/schema/index'
 import type { ReviewStore, SchemaSources } from '#src/ports'
@@ -112,7 +112,7 @@ export function createReviewDeps({
   savedLayout = { kind: 'invalid', reason: 'test layout' },
   store = createMemoryStore(),
 }: CreateReviewDepsInput) {
-  const published: { id: string; event: ReviewEvent }[] = []
+  const published: { id: string; state: SchemaPageState }[] = []
   const logged: string[] = []
   const watched: { id: string; path: string }[] = []
   const layout: LayoutFileDeps = {

@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createWorkerPool } from '#src/adapters/worker-pool/index'
+import {
+  getProbeSnapshot,
+  resetProbe,
+  setProbeEnabled,
+} from '#src/shared/probe/index'
 
 import { makeSchema } from './support'
 
@@ -28,6 +33,28 @@ describe('worker pool crash handling', () => {
     expect(await evaluateAs({ pool, name: 'ok' })).toStrictEqual([
       { skippedPasses: [], hasCrashed: false },
     ])
+  })
+
+  test('the profile of an attempt discarded for a retry is counted apart, only the accepted attempt is merged', async () => {
+    const pool = createWorkerPool({ workerUrl, size: 1 })
+    setProbeEnabled(true)
+    resetProbe()
+
+    const result = await evaluateAs({ pool, name: 'crash-once' }).finally(
+      () => {
+        setProbeEnabled(false)
+      },
+    )
+    const { spans, counters } = getProbeSnapshot()
+    resetProbe()
+
+    expect(result).toStrictEqual([
+      { skippedPasses: ['scene'], hasCrashed: false },
+    ])
+    expect(spans['fake.eval']?.calls).toBe(1)
+    expect(counters['fake.evaluated']).toBe(1)
+    expect(counters['pool.evaluate-positions.discarded-attempts']).toBe(1)
+    expect(spans['pool.evaluate-positions.roundtrip']?.calls).toBe(2)
   })
 
   test.each(['throw', 'exit'])(

@@ -31,7 +31,7 @@ export interface Banner {
   actions: BannerAction[]
 }
 
-export const changedBanner: Banner = {
+const changedBanner: Banner = {
   message: 'Файл изменился',
   actions: [BannerAction.Update],
 }
@@ -52,7 +52,10 @@ export function getBanner({
       message: `Файл схемы не найден: ${entry.path}. Показана последняя отрисованная версия.`,
       actions: [],
     }))
-    .with({ state: SourceState.Current }, () => undefined)
+    .with(
+      { state: SourceState.Current, outcome: { kind: 'too-many-changes' } },
+      () => undefined,
+    )
     .with(
       { outcome: { kind: 'too-many-changes' } },
       ({ outcome: { changedTables, tables } }) => ({
@@ -78,6 +81,7 @@ export function getBanner({
       message: `Раскладка не обновлена: ${reason}`,
       actions: [BannerAction.Retry],
     }))
+    .with({ state: SourceState.Current }, () => undefined)
     .with({ state: SourceState.Changed }, () => changedBanner)
     .exhaustive()
 }

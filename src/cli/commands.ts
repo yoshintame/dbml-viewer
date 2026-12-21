@@ -89,7 +89,7 @@ export async function runCommand({
   const getRelayoutCommand = (relayoutCommand: string) =>
     [
       invocation(relayoutCommand),
-      quoteShellArgument(schemaPath ?? ''),
+      quoteShellArgument(resolveSchemaPath({ cwd, path: schemaPath ?? '' })),
       ...(values['layout-cache'] ? ['--layout-cache'] : []),
       ...(relayoutCommand === 'open' && values.port !== undefined
         ? ['--port', quoteShellArgument(values.port)]

@@ -22,8 +22,8 @@ import type {
   RegisterRequest,
   RegistryRead,
   ReviewEntry,
-  ReviewEvent,
   SchemaFile,
+  SchemaPageState,
   SecretsRead,
   ServerHealth,
   ServerReply,
@@ -106,7 +106,7 @@ export interface SchemaWatch {
 }
 
 export interface ReviewEvents {
-  publish: (request: { id: string; event: ReviewEvent }) => void
+  publish: (request: { id: string; state: SchemaPageState }) => void
 }
 
 export interface ReviewServer {

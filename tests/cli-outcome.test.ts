@@ -7,9 +7,19 @@ import {
   spyOn,
   test,
 } from 'bun:test'
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 
 import { runCommand, type RunCommandInput } from '#src/cli/commands'
-import { getCliInvocation } from '#src/cli/invocation'
+import { getCliInvocation, getGlobalInstallDirs } from '#src/cli/invocation'
 import type { LayoutFileDeps } from '#src/features/layout/index'
 import {
   getHealthProof,
@@ -124,7 +134,7 @@ describe('CLI outcome report', () => {
     expect(await run(['layout', 'a.dbml'])).toBe(3)
     expect(errors.mock.calls).toStrictEqual([
       [
-        '/work/a.layout.json is not a layout file this version can read (bad version). Run `dbml-viewer layout a.dbml --relayout` to lay the schema out from scratch.',
+        '/work/a.layout.json is not a layout file this version can read (bad version). Run `dbml-viewer layout /work/a.dbml --relayout` to lay the schema out from scratch.',
       ],
     ])
     errors.mockClear()
@@ -137,7 +147,7 @@ describe('CLI outcome report', () => {
     ).toBe(3)
     expect(errors.mock.calls).toStrictEqual([
       [
-        '/work/a.layout.json is not a layout file this version can read (bad version). Run `dbml-viewer open a.dbml --relayout` to lay the schema out from scratch. The page keeps the previous version, shows the reason and offers the next step.',
+        '/work/a.layout.json is not a layout file this version can read (bad version). Run `dbml-viewer open /work/a.dbml --relayout` to lay the schema out from scratch. The page keeps the previous version, shows the reason and offers the next step.',
       ],
     ])
     expect(logs.mock.calls).toStrictEqual([
@@ -184,7 +194,7 @@ describe('CLI outcome report', () => {
     ])
   })
 
-  test('the relayout hint quotes the schema path as one shell argument and repeats --layout-cache and --port', async () => {
+  test('the relayout hint quotes the absolute schema path as one shell argument and repeats --layout-cache and --port', async () => {
     expect(
       await run(
         ['open', "my dir/it's.dbml", '--layout-cache', '--port', '4600'],
@@ -192,7 +202,26 @@ describe('CLI outcome report', () => {
       ),
     ).toBe(3)
     expect(String(errors.mock.calls[0]?.[0])).toContain(
-      "Run `dbml-viewer open 'my dir/it'\\''s.dbml' --layout-cache --port 4600 --relayout` for a full re-layout.",
+      "Run `dbml-viewer open '/work/my dir/it'\\''s.dbml' --layout-cache --port 4600 --relayout` for a full re-layout.",
+    )
+  })
+
+  test('a schema path that starts with a dash reaches the relayout hint as an absolute path, not a flag', async () => {
+    expect(
+      await run(['open', '--', '-shop.dbml'], {
+        kind: 'too-many-changes',
+        changedTables: 4,
+        tables: 9,
+      }),
+    ).toBe(3)
+    expect(String(errors.mock.calls[0]?.[0])).toContain(
+      'Run `dbml-viewer open /work/-shop.dbml --relayout` for a full re-layout.',
+    )
+    errors.mockClear()
+
+    expect(await run(['layout', '--', '../-shop.dbml'])).toBe(3)
+    expect(String(errors.mock.calls[0]?.[0])).toContain(
+      'Run `dbml-viewer layout /-shop.dbml --relayout`',
     )
   })
 
@@ -230,26 +259,106 @@ describe('CLI outcome report', () => {
 })
 
 describe('CLI invocation in hints', () => {
-  test('an installed copy names dbml-viewer, a package script names bun run, anything else the entry file', () => {
+  const globalInstallDirs = getGlobalInstallDirs({ env: {}, home: '/home/u' })
+
+  function invoke(entryPath: string, packageScript?: string) {
+    return getCliInvocation({ entryPath, packageScript, globalInstallDirs })
+  }
+
+  test('a global mise or bun install names dbml-viewer, a package script names bun run, anything else the entry file', () => {
     expect(
-      getCliInvocation({
-        entryPath:
-          '/home/u/.bun/install/global/node_modules/@yoshintame/dbml-viewer/src/cli/main.ts',
-        packageScript: 'open',
-      })('open'),
+      invoke(
+        '/home/u/.bun/install/global/node_modules/@yoshintame/dbml-viewer/src/cli/main.ts',
+        'open',
+      )('open'),
     ).toBe('dbml-viewer open')
     expect(
-      getCliInvocation({
-        entryPath: '/work/dbml-viewer/src/cli/main.ts',
-        packageScript: 'layout',
-      })('layout'),
-    ).toBe('bun run layout')
+      invoke(
+        '/home/u/.local/share/mise/installs/npm-yoshintame-dbml-viewer/0.1.0/node_modules/@yoshintame/dbml-viewer/src/cli/main.ts',
+      )('open'),
+    ).toBe('dbml-viewer open')
     expect(
-      getCliInvocation({
-        entryPath: '/work/my checkout/src/cli/main.ts',
-        packageScript: undefined,
-      })('open'),
-    ).toBe("bun '/work/my checkout/src/cli/main.ts' open")
+      invoke('/work/dbml-viewer/src/cli/main.ts', 'layout')('layout'),
+    ).toBe('bun run layout')
+    expect(invoke('/work/my checkout/src/cli/main.ts')('open')).toBe(
+      "bun '/work/my checkout/src/cli/main.ts' open",
+    )
+  })
+
+  test('a bunx run or a project dependency is not on PATH, so the hint runs its entry file with bun', () => {
+    for (const entryPath of [
+      '/private/var/folders/x/T/bunx-501-@yoshintame/dbml-viewer@latest/node_modules/@yoshintame/dbml-viewer/src/cli/main.ts',
+      '/work/app/node_modules/@yoshintame/dbml-viewer/src/cli/main.ts',
+      '/home/u/.local/share/mise/installs/bun/1.3.0/node_modules/@yoshintame/dbml-viewer/src/cli/main.ts',
+      '/home/u/.bun/install/cache/@yoshintame/dbml-viewer@0.1.0/src/cli/main.ts',
+    ])
+      expect(invoke(entryPath)('open')).toBe(
+        `bun ${quoteShellArgument(entryPath)} open`,
+      )
+  })
+
+  test('a global install is recognized through symlinked install folders and a symlinked entry', () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'cli-invocation-')))
+    try {
+      const packageDir = join(
+        'install',
+        'global',
+        'node_modules',
+        '@yoshintame',
+        'dbml-viewer',
+      )
+      const realEntry = join(root, 'opt-bun', packageDir, 'src/cli/main.ts')
+      mkdirSync(dirname(realEntry), { recursive: true })
+      writeFileSync(realEntry, '')
+      mkdirSync(join(root, 'home'))
+      symlinkSync(join(root, 'opt-bun'), join(root, 'home', '.bun'))
+      symlinkSync(realEntry, join(root, 'main.ts'))
+      const symlinkedDirs = getGlobalInstallDirs({
+        env: {},
+        home: join(root, 'home'),
+      })
+      const realDirs = getGlobalInstallDirs({
+        env: { BUN_INSTALL: join(root, 'opt-bun') },
+        home: join(root, 'missing-home'),
+      })
+
+      for (const [entryPath, dirs] of [
+        [realEntry, symlinkedDirs],
+        [join(root, 'home', '.bun', packageDir, 'src/cli/main.ts'), realDirs],
+        [join(root, 'main.ts'), realDirs],
+      ] as const)
+        expect(
+          getCliInvocation({
+            entryPath,
+            packageScript: undefined,
+            globalInstallDirs: dirs,
+          })('open'),
+        ).toBe('dbml-viewer open')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('the global install folders follow MISE_DATA_DIR, XDG_DATA_HOME and BUN_INSTALL', () => {
+    expect(globalInstallDirs).toStrictEqual({
+      miseInstalls: '/home/u/.local/share/mise/installs',
+      bunGlobal: '/home/u/.bun/install/global',
+    })
+    expect(
+      getGlobalInstallDirs({
+        env: { XDG_DATA_HOME: '/data', BUN_INSTALL: '/opt/bun' },
+        home: '/home/u',
+      }),
+    ).toStrictEqual({
+      miseInstalls: '/data/mise/installs',
+      bunGlobal: '/opt/bun/install/global',
+    })
+    expect(
+      getGlobalInstallDirs({
+        env: { XDG_DATA_HOME: '/data', MISE_DATA_DIR: '/mise' },
+        home: '/home/u',
+      }).miseInstalls,
+    ).toBe('/mise/installs')
   })
 
   test('a quoted argument reads back unchanged through sh', () => {

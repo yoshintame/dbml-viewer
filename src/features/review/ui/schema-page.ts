@@ -1,4 +1,5 @@
-import { BannerAction, changedBanner } from '#src/features/review/model/banner'
+import { type Banner, BannerAction } from '#src/features/review/model/banner'
+import { parsePageState } from '#src/features/review/model/page-state'
 import {
   getSchemaEventsPath,
   getSchemaUpdatePath,
@@ -13,6 +14,7 @@ function startReviewBanner() {
   const banner = document.querySelector<HTMLElement>('#review-banner')
   const text = document.querySelector<HTMLElement>('#review-banner-text')
   const id = banner?.dataset['schema']
+  const version = banner?.dataset['version']
   if (banner === null || text === null || id === undefined) return
 
   const buttons = [
@@ -20,14 +22,14 @@ function startReviewBanner() {
   ]
   let isBusy = false
 
-  function show(message: string, actions: BannerAction[]) {
+  function show(shown: Banner | undefined) {
     if (banner === null || text === null) return
-    text.textContent = message
+    text.textContent = shown?.message ?? ''
     for (const button of buttons)
-      button.hidden = !actions.some(
+      button.hidden = !(shown?.actions ?? []).some(
         (action) => action === button.dataset['action'],
       )
-    banner.hidden = false
+    banner.hidden = shown === undefined
   }
 
   async function update(relayout: boolean) {
@@ -52,10 +54,11 @@ function startReviewBanner() {
     })
 
   const events = new EventSource(getSchemaEventsPath(id))
-  events.addEventListener(ReviewEvent.Changed, () => {
-    if (!isBusy) show(changedBanner.message, changedBanner.actions)
-  })
-  events.addEventListener(ReviewEvent.Updated, () => {
-    location.reload()
+  events.addEventListener(ReviewEvent.State, (event: MessageEvent<unknown>) => {
+    if (isBusy || typeof event.data !== 'string') return
+    const state = parsePageState(event.data)
+    if (state === undefined) return
+    if (state.version === version) show(state.banner)
+    else location.reload()
   })
 }

@@ -8,6 +8,7 @@ import {
 
 import { type Banner, BannerAction, SourceState } from './banner'
 import type { ReviewOutcome } from './outcome'
+import { getPageVersion } from './page-state'
 import type { ReviewEntry } from './registry'
 import {
   getAssetPath,
@@ -54,24 +55,29 @@ export function renderReviewPage({
     slots: {
       styles: [stylesheetPath],
       scripts: [getAssetPath(reviewAssets.schemaPageScript)],
-      markup: renderBanner({ id: entry.id, banner }),
+      markup: renderBanner({
+        id: entry.id,
+        version: getPageVersion(svg),
+        banner,
+      }),
     },
   })
 }
 
 interface RenderBannerInput {
   id: string
+  version: string
   banner: Banner | undefined
 }
 
-function renderBanner({ id, banner }: RenderBannerInput) {
+function renderBanner({ id, version, banner }: RenderBannerInput) {
   const buttons = Object.values(BannerAction)
     .map(
       (action) =>
         `<button type="button" data-action="${action}"${banner?.actions.includes(action) === true ? '' : ' hidden'}>${escapeXmlText(actionLabels[action])}</button>`,
     )
     .join('')
-  return `<div id="review-banner" role="status" data-schema="${escapeXmlAttribute(id)}"${banner === undefined ? ' hidden' : ''}><span id="review-banner-text">${escapeXmlText(banner?.message ?? '')}</span>${buttons}</div>
+  return `<div id="review-banner" role="status" data-schema="${escapeXmlAttribute(id)}" data-version="${escapeXmlAttribute(version)}"${banner === undefined ? ' hidden' : ''}><span id="review-banner-text">${escapeXmlText(banner?.message ?? '')}</span>${buttons}</div>
 `
 }
 

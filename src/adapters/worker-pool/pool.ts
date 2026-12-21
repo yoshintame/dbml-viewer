@@ -150,29 +150,29 @@ export function createWorkerPool({
     if (pooled.isRetired) return
     const { crashedPasses = [] } = response
     const pending = pendingById.get(response.id)
+    const receivedAt = performance.now()
     pooled.requestId = undefined
-    if (response.profile !== undefined)
-      recordWorkerProfile({
-        profile: response.profile,
-        pending,
-        receivedAt: performance.now(),
-      })
     if (crashedPasses.length > 0) {
       countProbe({ name: 'pool.router-crashes', value: crashedPasses.length })
       retire(pooled)
     } else pooled.worker.unref()
 
-    if (pending !== undefined) settle({ pending, response })
+    const isRetried =
+      pending === undefined || crashedPasses.length === 0
+        ? false
+        : retry({ pending, skippedPasses: crashedPasses })
+    if (response.profile !== undefined)
+      recordWorkerProfile({
+        profile: response.profile,
+        pending,
+        receivedAt,
+        isAccepted: !isRetried,
+      })
+    if (pending !== undefined && !isRetried) settle({ pending, response })
     dispatch()
   }
 
   function settle({ pending, response }: SettleInput) {
-    const { crashedPasses = [] } = response
-    const isRetried =
-      crashedPasses.length === 0
-        ? false
-        : retry({ pending, skippedPasses: crashedPasses })
-    if (isRetried) return
     pendingById.delete(pending.request.id)
     if (response.error === undefined) pending.resolve(response.result)
     else pending.reject(new Error(response.error))
@@ -322,16 +322,20 @@ interface RecordWorkerProfileInput {
   profile: WorkerProfile
   pending: Pending | undefined
   receivedAt: number
+  isAccepted: boolean
 }
 
 function recordWorkerProfile({
   profile,
   pending,
   receivedAt,
+  isAccepted,
 }: RecordWorkerProfileInput) {
-  mergeProbeSnapshot(profile.snapshot)
+  if (isAccepted) mergeProbeSnapshot(profile.snapshot)
   if (pending === undefined) return
   const prefix = `pool.${pending.request.kind}`
+  if (!isAccepted)
+    countProbe({ name: `${prefix}.discarded-attempts`, value: 1 })
   countProbe({ name: `${prefix}.response-bytes`, value: profile.resultBytes })
   recordProbe({ name: `${prefix}.worker-load`, ms: profile.loadMs })
   recordProbe({ name: `${prefix}.worker-compute`, ms: profile.computeMs })

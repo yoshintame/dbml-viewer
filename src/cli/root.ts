@@ -24,7 +24,7 @@ import {
 import { packageName, packageVersion } from '#src/shared/package/index'
 
 import { runCommand } from './commands'
-import { getCliInvocation } from './invocation'
+import { getCliInvocation, getGlobalInstallDirs } from './invocation'
 
 const workerUrl = new URL('../worker/main.ts', import.meta.url)
 const serverEntry = new URL('../server/main.ts', import.meta.url)
@@ -41,6 +41,10 @@ export function runCli(argv: string[]) {
         process.env['npm_package_name'] === packageName
           ? process.env['npm_lifecycle_event']
           : undefined,
+      globalInstallDirs: getGlobalInstallDirs({
+        env: process.env,
+        home: homedir(),
+      }),
     }),
     layoutCacheDir: paths.layoutCacheDir,
     cwd: process.cwd(),
