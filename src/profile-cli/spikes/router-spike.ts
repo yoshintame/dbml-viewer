@@ -4,6 +4,7 @@ import {
   type AttemptedEdge,
   buildRouter,
   defaultRouterSettings,
+  getObstacleRect,
   readRoutes,
   type RouterSettings,
 } from '#src/adapters/libavoid/index'
@@ -103,7 +104,7 @@ function routeScene({
   const processAt = performance.now()
   router.processTransaction()
   const readAt = performance.now()
-  const edges = readRoutes(connectors)
+  const edges = readRoutes({ schema, rectsByTable, connectors })
   router.delete()
   return { edges, setupMs: processAt - setupAt, processMs: readAt - processAt }
 }
@@ -149,8 +150,8 @@ export function auditRouterOptions({
     '',
     `${schema.tables.length} tables, ${schema.refs.length} refs; one libavoid pass on a fixed layout, processTransaction mean of ${repeat} runs after one warm-up. Quality is the metrics of that single pass (no nudged fallback). Changed routes: edges whose polyline differs from the current setting.`,
     '',
-    '| Setting | processTransaction ms | vs current | Changed routes | Invalid | Shared (hard) | Through tables | Crossings | Bends | Length | Score |',
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    '| Setting | processTransaction ms | vs current | Changed routes | Invalid | Shared (hard) | Through tables | Off row | Crossings | Bends | Length | Score |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...rows
       .map((row) =>
         [
@@ -161,6 +162,7 @@ export function auditRouterOptions({
           row.invalid,
           row.metrics.hard.sharedSegments,
           row.metrics.hard.edgesThroughTables,
+          row.metrics.hard.endpointsOffRow,
           row.metrics.soft.crossings,
           row.metrics.soft.bends,
           Math.round(row.metrics.soft.length),
@@ -226,6 +228,7 @@ interface SessionTrial {
   scoreDelta: number
   crossingsDelta: number
   sharedDelta: number
+  sessionOffRow: number
   revertMs: number
   revertDiffersFromBase: number
 }
@@ -254,7 +257,11 @@ export function measureRouterSession({
   const initialAt = performance.now()
   router.processTransaction()
   const initialMs = performance.now() - initialAt
-  const baseEdges = readRoutes(connectors)
+  const baseEdges = readRoutes({
+    schema,
+    rectsByTable: baseRects,
+    connectors,
+  })
   const results: SessionTrial[] = []
 
   for (const pairCount of [1, 3, 10]) {
@@ -268,15 +275,23 @@ export function measureRouterSession({
       rerouted = 0
       for (const [tableId, rect] of movedRects) {
         const shape = shapesByTable.get(tableId)
-        if (shape !== undefined) router.moveShape(shape, rect)
+        if (shape !== undefined)
+          router.moveShape(
+            shape,
+            getObstacleRect({ rect, pinOffset: settings.pinOffset }),
+          )
       }
       const sessionAt = performance.now()
       router.processTransaction()
       const sessionMs = performance.now() - sessionAt
-      const sessionEdges = readRoutes(connectors)
+      const nextRects = new Map([...baseRects, ...movedRects])
+      const sessionEdges = readRoutes({
+        schema,
+        rectsByTable: nextRects,
+        connectors,
+      })
       const reroutedCount = rerouted
 
-      const nextRects = new Map([...baseRects, ...movedRects])
       const nextPositions = new Map(
         [...nextRects].map(([tableId, rect]) => [
           tableId,
@@ -304,12 +319,19 @@ export function measureRouterSession({
         const shape = shapesByTable.get(tableId)
         const rect = baseRects.get(tableId)
         if (shape !== undefined && rect !== undefined)
-          router.moveShape(shape, rect)
+          router.moveShape(
+            shape,
+            getObstacleRect({ rect, pinOffset: settings.pinOffset }),
+          )
       }
       const revertAt = performance.now()
       router.processTransaction()
       const revertMs = performance.now() - revertAt
-      const revertEdges = readRoutes(connectors)
+      const revertEdges = readRoutes({
+        schema,
+        rectsByTable: baseRects,
+        connectors,
+      })
 
       results.push({
         pairCount,
@@ -326,6 +348,7 @@ export function measureRouterSession({
         sharedDelta:
           sessionQuality.metrics.hard.sharedSegments -
           freshQuality.metrics.hard.sharedSegments,
+        sessionOffRow: sessionQuality.metrics.hard.endpointsOffRow,
         revertMs,
         revertDiffersFromBase: countChangedRoutes(revertEdges, baseEdges),
       })
@@ -339,13 +362,13 @@ export function measureRouterSession({
     '',
     `${schema.tables.length} tables, ${schema.refs.length} refs; one Router kept alive (bundled settings), initial processTransaction ${formatMs(initialMs)} ms. Each trial swaps the positions of 1, 3 or 10 pairs of nearest tables with moveShape, runs processTransaction, compares with a fresh Router on the same positions, then moves the shapes back and runs processTransaction again. Means over ${trials} trials per row.`,
     '',
-    '| Moved tables | Session processTransaction ms | Fresh processTransaction ms | Fresh setup ms | Connectors re-routed (callbacks) | Routes differing from fresh | Score session - fresh | Crossings session - fresh | Shared session - fresh | Revert ms | Routes differing from base after revert |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    '| Moved tables | Session processTransaction ms | Fresh processTransaction ms | Fresh setup ms | Connectors re-routed (callbacks) | Routes differing from fresh | Score session - fresh | Crossings session - fresh | Shared session - fresh | Off row session | Revert ms | Routes differing from base after revert |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...groups.map((pairCount) => {
       const rows = results.filter((result) => result.pairCount === pairCount)
       const mean = (pick: (row: SessionTrial) => number) =>
         rows.reduce((sum, row) => sum + pick(row), 0) / Math.max(1, rows.length)
-      return `| ${mean((row) => row.movedTables).toFixed(1)} | ${formatMs(mean((row) => row.sessionMs))} | ${formatMs(mean((row) => row.freshMs))} | ${formatMs(mean((row) => row.freshSetupMs))} | ${mean((row) => row.rerouted).toFixed(1)} / ${connectors.length} | ${mean((row) => row.differFromFresh).toFixed(1)} | ${mean((row) => row.scoreDelta).toFixed(1)} | ${mean((row) => row.crossingsDelta).toFixed(2)} | ${mean((row) => row.sharedDelta).toFixed(2)} | ${formatMs(mean((row) => row.revertMs))} | ${mean((row) => row.revertDiffersFromBase).toFixed(1)} |`
+      return `| ${mean((row) => row.movedTables).toFixed(1)} | ${formatMs(mean((row) => row.sessionMs))} | ${formatMs(mean((row) => row.freshMs))} | ${formatMs(mean((row) => row.freshSetupMs))} | ${mean((row) => row.rerouted).toFixed(1)} / ${connectors.length} | ${mean((row) => row.differFromFresh).toFixed(1)} | ${mean((row) => row.scoreDelta).toFixed(1)} | ${mean((row) => row.crossingsDelta).toFixed(2)} | ${mean((row) => row.sharedDelta).toFixed(2)} | ${mean((row) => row.sessionOffRow).toFixed(2)} | ${formatMs(mean((row) => row.revertMs))} | ${mean((row) => row.revertDiffersFromBase).toFixed(1)} |`
     }),
     '',
     `Trials where session routes equal fresh routes: ${results.filter((result) => result.differFromFresh === 0).length} of ${results.length}. Trials where a revert restored the base routes exactly: ${results.filter((result) => result.revertDiffersFromBase === 0).length} of ${results.length}.`,

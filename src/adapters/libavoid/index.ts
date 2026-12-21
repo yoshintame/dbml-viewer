@@ -4,6 +4,7 @@ export {
   buildRouter,
   createLibavoidRouter,
   defaultRouterSettings,
+  getObstacleRect,
   loadAvoid,
   readRoutes,
   type RouterSettings,

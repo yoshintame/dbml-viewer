@@ -3,6 +3,7 @@ import type { Avoid } from 'libavoid-js'
 import {
   applyRouterSettings,
   defaultRouterSettings,
+  getObstacleRect,
 } from '#src/adapters/libavoid/index'
 import {
   getFieldRowOffset,
@@ -76,7 +77,14 @@ export function getRoutingScene({
   return {
     rects: tableIds.flatMap((tableId) => {
       const rect = rectsByTable.get(tableId)
-      return rect === undefined ? [] : [rect]
+      return rect === undefined
+        ? []
+        : [
+            getObstacleRect({
+              rect,
+              pinOffset: defaultRouterSettings.pinOffset,
+            }),
+          ]
     }),
     pins,
     connectors,

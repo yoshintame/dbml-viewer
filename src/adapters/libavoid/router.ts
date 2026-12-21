@@ -263,13 +263,17 @@ function routeOnce({
 }: RouteOnceInput): AttemptedEdge[] {
   countProbe({ name: 'libavoid.routed-refs', value: schema.refs.length })
   const setupStartedAt = performance.now()
+  const rectsByTable = getTableRects({ schema, positions })
   const { router, connectors } = buildRouter({
     avoid,
     schema,
-    rectsByTable: getTableRects({ schema, positions }),
+    rectsByTable,
     settings: {
       ...defaultRouterSettings,
       shapeBufferDistance: bufferDistance,
+      pinOffset:
+        (defaultRouterSettings.pinOffset * bufferDistance) /
+        routingConfig.shapeBufferDistance,
       nudgeCommonEndPoint: !bundleCommonPorts,
     },
   })
@@ -283,7 +287,9 @@ function routeOnce({
       router.processTransaction()
     })
 
-    return measure('libavoid.read-routes', () => readRoutes(connectors))
+    return measure('libavoid.read-routes', () =>
+      readRoutes({ schema, rectsByTable, connectors }),
+    )
   } finally {
     measure('libavoid.router-delete', () => {
       router.delete()
@@ -293,6 +299,7 @@ function routeOnce({
 
 export interface RouterSettings {
   shapeBufferDistance: number
+  pinOffset: number
   idealNudgingDistance: number
   segmentPenalty: number
   crossingPenalty: number
@@ -307,6 +314,7 @@ export interface RouterSettings {
 
 export const defaultRouterSettings: RouterSettings = {
   shapeBufferDistance: routingConfig.shapeBufferDistance,
+  pinOffset: routingConfig.stubLength - routingConfig.shapeBufferDistance,
   idealNudgingDistance: routingConfig.idealNudgingDistance,
   segmentPenalty: routingConfig.segmentPenalty,
   crossingPenalty: routingConfig.crossingPenalty,
@@ -319,7 +327,7 @@ export const defaultRouterSettings: RouterSettings = {
   penaliseSharedPathsAtConnEnds: false,
 }
 
-export interface RoutedConnector {
+interface RoutedConnector {
   refId: string
   connector: ConnRef
 }
@@ -342,7 +350,13 @@ export function buildRouter({
 
   const shapesByTable = new Map(
     [...rectsByTable].map(
-      ([tableId, rect]) => [tableId, router.addShape(rect)] as const,
+      ([tableId, rect]) =>
+        [
+          tableId,
+          router.addShape(
+            getObstacleRect({ rect, pinOffset: settings.pinOffset }),
+          ),
+        ] as const,
     ),
   )
   const pinClassByPort = new Map<string, number>()
@@ -393,6 +407,59 @@ export function buildRouter({
   })
 
   return { router, shapesByTable, connectors }
+}
+
+interface GetObstacleRectInput {
+  rect: Rect
+  pinOffset: number
+}
+
+export function getObstacleRect({ rect, pinOffset }: GetObstacleRectInput) {
+  return {
+    x: rect.x - pinOffset,
+    y: rect.y,
+    width: rect.width + 2 * pinOffset,
+    height: rect.height,
+  }
+}
+
+interface AttachStubsInput {
+  schema: Schema
+  rectsByTable: Map<string, Rect>
+  edges: AttemptedEdge[]
+}
+
+function attachStubs({ schema, rectsByTable, edges }: AttachStubsInput) {
+  const refsById = new Map(schema.refs.map((ref) => [ref.id, ref]))
+  return edges.map((edge) => {
+    const ref = refsById.get(edge.refId)
+    const [start, end] = [edge.points[0], edge.points.at(-1)]
+    if (ref === undefined || start === undefined || end === undefined)
+      return edge
+    const points = [
+      getTableSidePoint({
+        point: start,
+        rect: rectsByTable.get(ref.source.tableId),
+      }),
+      ...edge.points,
+      getTableSidePoint({
+        point: end,
+        rect: rectsByTable.get(ref.target.tableId),
+      }),
+    ]
+    return { ...edge, points: simplifyPolyline(points) }
+  })
+}
+
+interface GetTableSidePointInput {
+  point: Point
+  rect: Rect | undefined
+}
+
+function getTableSidePoint({ point, rect }: GetTableSidePointInput) {
+  if (rect === undefined) return point
+  const isLeft = point.x < rect.x + rect.width / 2
+  return { x: isLeft ? rect.x : rect.x + rect.width, y: point.y }
 }
 
 interface ApplyRouterSettingsInput {
@@ -453,8 +520,18 @@ export function applyRouterSettings({
   )
 }
 
-export function readRoutes(connectors: RoutedConnector[]): AttemptedEdge[] {
-  return connectors.map(({ refId, connector }) => {
+interface ReadRoutesInput {
+  schema: Schema
+  rectsByTable: Map<string, Rect>
+  connectors: RoutedConnector[]
+}
+
+export function readRoutes({
+  schema,
+  rectsByTable,
+  connectors,
+}: ReadRoutesInput): AttemptedEdge[] {
+  const edges = connectors.map(({ refId, connector }) => {
     const points = simplifyPolyline(
       connector.displayRoute().map((point) => ({ x: point.x, y: point.y })),
     )
@@ -464,6 +541,7 @@ export function readRoutes(connectors: RoutedConnector[]): AttemptedEdge[] {
       isValid: connector.hasValidRoute() ? isOrthogonal(points) : false,
     }
   })
+  return attachStubs({ schema, rectsByTable, edges })
 }
 
 function isOrthogonal(points: Point[]) {

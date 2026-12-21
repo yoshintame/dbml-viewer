@@ -9,7 +9,7 @@ import { routingConfig } from '#src/features/layout/model/routing/index'
 import type { Schema } from '#src/features/schema/index'
 
 const resizeClearance = {
-  x: 2 * routingConfig.shapeBufferDistance,
+  x: 2 * routingConfig.stubLength,
   y: 2 * routingConfig.shapeBufferDistance,
 }
 

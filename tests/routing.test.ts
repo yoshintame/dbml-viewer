@@ -32,7 +32,7 @@ describe('libavoid routing', () => {
       SupplierTransactions: { x: 2696, y: 1704 },
       BuyingGroups: { x: 1752, y: 0 },
       CustomerCategories: { x: 396, y: 168 },
-      Customers: { x: 1328, y: 168 },
+      Customers: { x: 1298, y: 168 },
       CustomerTransactions: { x: 2696, y: 168 },
       InvoiceLines: { x: 2696, y: 2712 },
       Invoices: { x: 2260, y: 688 },
@@ -59,6 +59,6 @@ describe('libavoid routing', () => {
     })
 
     expect(metrics.hard.sharedSegments).toBe(1)
-    expect(metrics.soft.crossings).toBe(135)
+    expect(metrics.soft.crossings).toBe(124)
   }, 30_000)
 })
