@@ -1,11 +1,7 @@
 import { match } from 'ts-pattern'
 
 import {
-  cheapScoreWeights,
   type ClusterBox,
-  columnSpacing,
-  evaluateLayout,
-  type EvaluatePositionsJob,
   getBounds,
   getClusterBoxes,
   getGroupBoxes,
@@ -14,15 +10,21 @@ import {
   getTableRects,
   getTableWidth,
   type GroupBox,
-  innerSpacing,
-  type Metrics,
   type Point,
   type Positions,
-  type PositionsScore,
   type Rect,
+} from '#src/features/layout/model/geometry/index'
+import {
+  cheapScoreWeights,
+  evaluateLayout,
+} from '#src/features/layout/model/metrics/index'
+import {
+  columnSpacing,
+  innerSpacing,
+  type PositionsScore,
   rootSpacing,
-  routeManhattan,
-} from '#src/features/layout/index'
+} from '#src/features/layout/model/optimizer/index'
+import { routeManhattan } from '#src/features/layout/model/routing/index'
 import type { Schema, Table } from '#src/features/schema/index'
 
 enum Slide {
@@ -42,7 +44,7 @@ interface Probe {
   slides: Slide[]
 }
 
-const tableClearance: Clearance = {
+export const tableClearance: Clearance = {
   x: columnSpacing.columnGap,
   y: columnSpacing.tableGap,
 }
@@ -59,97 +61,16 @@ const maxSlideSteps = 400
 const neighbourAnchorCount = 3
 const frameAnchorCount = 4
 
-export interface PinnedInsertion {
-  positions: Positions
-  total: number
-  metrics: Metrics
-  candidates: number
-  fullEvaluations: number
-  relaxedClusterFrame: boolean
-  relaxedGroupFrame: boolean
+export const pinnedConfig = {
+  shortlistSize: 8,
 }
 
-interface InsertPinnedInput {
-  schema: Schema
-  base: Positions
-  tableIds: string[]
-  evaluatePositions: (job: EvaluatePositionsJob) => Promise<PositionsScore[]>
-  shortlistSize: number | undefined
-}
-
-export async function insertPinned({
-  schema,
-  base,
-  tableIds,
-  evaluatePositions,
-  shortlistSize,
-}: InsertPinnedInput): Promise<PinnedInsertion> {
-  const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
-  let positions: Positions = new Map(base)
-  let best: { total: number; metrics: Metrics } | undefined
-  let candidates = 0
-  let fullEvaluations = 0
-  let relaxedClusterFrame = false
-  let relaxedGroupFrame = false
-
-  for (const tableId of tableIds) {
-    const table = tablesById.get(tableId)
-    if (table === undefined) throw new Error(`Unknown table ${tableId}`)
-    const placedSchema = getPlacedSchema({
-      schema,
-      tableIds: new Set([...positions.keys(), tableId]),
-    })
-    const current = positions
-    const spots = getPinnedCandidates({
-      schema: placedSchema,
-      positions: current,
-      table,
-    })
-    const layouts = spots.points
-      .map((point) => new Map(current).set(tableId, point))
-      .filter((layout) => getMovedTables({ base, positions: layout }) === 0)
-    if (layouts.length === 0)
-      throw new Error(`No free spot for ${tableId} next to the pinned tables`)
-    const shortlisted =
-      shortlistSize === undefined
-        ? layouts
-        : shortlistByCheapScore({
-            schema: placedSchema,
-            layouts,
-            keep: shortlistSize,
-          })
-    const scores = await evaluatePositions({
-      schema: placedSchema,
-      layouts: shortlisted,
-    })
-    const bestIndex = scores.reduce(
-      (leader, score, index) =>
-        score.total < (scores[leader]?.total ?? Infinity) ? index : leader,
-      0,
-    )
-    const layout = shortlisted[bestIndex]
-    best = scores[bestIndex]
-    if (layout === undefined) throw new Error(`No layout for ${tableId}`)
-    positions = layout
-    candidates += layouts.length
-    fullEvaluations += shortlisted.length
-    relaxedClusterFrame = relaxedClusterFrame ? true : spots.relaxedClusterFrame
-    relaxedGroupFrame = relaxedGroupFrame ? true : spots.relaxedGroupFrame
-  }
-
-  if (best === undefined) throw new Error('No table to insert')
-  const movedTables = getMovedTables({ base, positions })
-  if (movedTables !== 0)
-    throw new Error(`Pinned insertion moved ${movedTables} existing tables`)
-  return {
-    positions,
-    total: best.total,
-    metrics: best.metrics,
-    candidates,
-    fullEvaluations,
-    relaxedClusterFrame,
-    relaxedGroupFrame,
-  }
+export function getBestScoreIndex(scores: PositionsScore[]) {
+  return scores.reduce(
+    (leader, score, index) =>
+      score.total < (scores[leader]?.total ?? Infinity) ? index : leader,
+    0,
+  )
 }
 
 interface GetMovedTablesInput {
@@ -170,7 +91,10 @@ interface GetPlacedSchemaInput {
   tableIds: Set<string>
 }
 
-function getPlacedSchema({ schema, tableIds }: GetPlacedSchemaInput): Schema {
+export function getPlacedSchema({
+  schema,
+  tableIds,
+}: GetPlacedSchemaInput): Schema {
   return {
     ...schema,
     tables: schema.tables.filter((table) => tableIds.has(table.id)),
@@ -198,7 +122,7 @@ interface ShortlistByCheapScoreInput {
   keep: number
 }
 
-function shortlistByCheapScore({
+export function shortlistByCheapScore({
   schema,
   layouts,
   keep,
@@ -225,7 +149,7 @@ interface GetPinnedCandidatesInput {
   table: Table
 }
 
-interface PinnedCandidates {
+export interface PinnedCandidates {
   points: Point[]
   relaxedClusterFrame: boolean
   relaxedGroupFrame: boolean
@@ -637,7 +561,7 @@ function getClusterForeignRects({
   ]
 }
 
-function inflate(rect: Rect, clearance: Clearance): Rect {
+export function inflate(rect: Rect, clearance: Clearance): Rect {
   return {
     x: rect.x - clearance.x,
     y: rect.y - clearance.y,

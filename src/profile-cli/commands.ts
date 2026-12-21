@@ -10,7 +10,7 @@ import {
   type LayoutFileDeps,
   layoutSchema,
   parseRefinePasses,
-  readLayoutPositions,
+  readDiagramPositions,
 } from '#src/features/layout/index'
 import {
   estimateHierarchical,
@@ -127,7 +127,7 @@ export async function runProfileCommand({
       const base =
         values.base === undefined
           ? (await layoutSchema(deps, { schema, seed: options.seed })).positions
-          : await readLayoutPositions(deps, values.base)
+          : await readDiagramPositions(deps, values.base)
       const report = await runIncremental(deps, {
         schema,
         base,
@@ -151,7 +151,7 @@ export async function runProfileCommand({
       const { routerSpikes } = deps
       const scene = routerSpikes.getRoutingScene({
         schema,
-        positions: await readLayoutPositions(deps, values.base),
+        positions: await readDiagramPositions(deps, values.base),
       })
       const scenePath = join(values.out, `scene.${name}.txt`)
       await Bun.write(scenePath, routerSpikes.serializeRoutingScene(scene))
@@ -172,7 +172,7 @@ export async function runProfileCommand({
       if (name === undefined || values.base === undefined) return 2
       const schema = await loadFixtureSchema({ root: fixturesRoot, name })
       const deps = await loadDeps()
-      const positions = await readLayoutPositions(deps, values.base)
+      const positions = await readDiagramPositions(deps, values.base)
       const input = { name, schema, positions }
       const report =
         subcommand === 'router-options'

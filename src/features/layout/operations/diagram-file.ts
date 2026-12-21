@@ -1,32 +1,32 @@
 import {
-  getPositionsFromLayoutFile,
-  toLayoutFile,
-} from '#src/features/layout/model/file'
+  getPositionsFromDiagramFile,
+  toDiagramFile,
+} from '#src/features/layout/model/diagram-file'
 import type { Positions } from '#src/features/layout/model/geometry/index'
 import type { RoutedEdge } from '#src/features/layout/model/routing/index'
 import type { Schema } from '#src/features/schema/index'
 import type { DiagramStore } from '#src/ports'
 
-export async function readLayoutPositions(
+export async function readDiagramPositions(
   { store }: { store: DiagramStore },
   path: string,
 ): Promise<Positions> {
-  return getPositionsFromLayoutFile(await store.readLayout(path))
+  return getPositionsFromDiagramFile(await store.readDiagram(path))
 }
 
-interface SaveLayoutInput {
+interface SaveDiagramInput {
   path: string
   schema: Schema
   positions: Positions
   edges: RoutedEdge[]
 }
 
-export async function saveLayout(
+export async function saveDiagram(
   { store }: { store: DiagramStore },
-  { path, schema, positions, edges }: SaveLayoutInput,
+  { path, schema, positions, edges }: SaveDiagramInput,
 ) {
-  await store.writeLayout({
+  await store.writeDiagram({
     path,
-    layout: toLayoutFile({ schema, positions, edges }),
+    diagram: toDiagramFile({ schema, positions, edges }),
   })
 }

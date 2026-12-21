@@ -4,17 +4,16 @@ import {
   type Displacement,
   evaluateLayout,
   getDisplacement,
+  getMovedTables,
   getRouteLayout,
   inferClusters,
+  insertPinned,
   type LayoutDeps,
   layoutSchema,
   type Metrics,
+  pinnedConfig,
   type Positions,
 } from '#src/features/layout/index'
-import {
-  getMovedTables,
-  insertPinned,
-} from '#src/features/profile/model/pinned-insertion'
 import type { Cluster, Schema, Table } from '#src/features/schema/index'
 
 export interface IncrementalOutcome {
@@ -154,19 +153,18 @@ async function insertGreedily({
   const startedAt = performance.now()
   const schema = { ...input, clusters: clusters ?? inferClusters(input) }
   const clustersMs = performance.now() - startedAt
-  const insertion = await insertPinned({
-    schema,
-    base,
-    tableIds: [table.id],
-    evaluatePositions: (parallel
-      ? deps.pool
-      : createInlinePool(deps.router.routeEdges)
-    ).evaluatePositions,
-    shortlistSize: prefilter ? 8 : undefined,
-  })
+  const insertion = await insertPinned(
+    { pool: parallel ? deps.pool : createInlinePool(deps.router.routeEdges) },
+    {
+      schema,
+      base,
+      tableIds: [table.id],
+      shortlistSize: prefilter ? pinnedConfig.shortlistSize : undefined,
+    },
+  )
 
   return {
-    name: `pinned greedy insertion, ${clusters === undefined ? 're-inferred' : 'pinned'} clusters, ${prefilter ? 'cheap prefilter + top 8 full' : 'all spots full'}, ${parallel ? 'worker pool' : 'single thread'}${insertion.relaxedClusterFrame ? ', own cluster box may cover other tables' : ''}${insertion.relaxedGroupFrame ? ', own group box may cover other tables' : ''}`,
+    name: `pinned greedy insertion, ${clusters === undefined ? 're-inferred' : 'pinned'} clusters, ${prefilter ? `cheap prefilter + top ${pinnedConfig.shortlistSize} full` : 'all spots full'}, ${parallel ? 'worker pool' : 'single thread'}${insertion.relaxedClusterFrame ? ', own cluster box may cover other tables' : ''}${insertion.relaxedGroupFrame ? ', own group box may cover other tables' : ''}`,
     ms: performance.now() - startedAt,
     phasesMs: {
       clusters: clustersMs,

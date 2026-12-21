@@ -18,7 +18,7 @@ const boxSchema = z.object({
 })
 const refEndSchema = z.object({ table: z.string(), field: z.string() })
 
-export const layoutFileSchema = z.object({
+export const diagramFileSchema = z.object({
   schema: z.string(),
   tables: z.array(boxSchema.extend({ id: z.string() })),
   groups: z.array(boxSchema.extend({ id: z.string(), name: z.string() })),
@@ -42,19 +42,19 @@ export const layoutFileSchema = z.object({
   ),
 })
 
-export type LayoutFile = z.infer<typeof layoutFileSchema>
+export type DiagramFile = z.infer<typeof diagramFileSchema>
 
-interface ToLayoutFileInput {
+interface ToDiagramFileInput {
   schema: Schema
   positions: Positions
   edges: RoutedEdge[]
 }
 
-export function toLayoutFile({
+export function toDiagramFile({
   schema,
   positions,
   edges,
-}: ToLayoutFileInput): LayoutFile {
+}: ToDiagramFileInput): DiagramFile {
   const rectsByTable = getTableRects({ schema, positions })
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
   const refsById = new Map(schema.refs.map((ref) => [ref.id, ref]))
@@ -99,11 +99,11 @@ export function toLayoutFile({
   }
 }
 
-export function parseLayoutFile(source: string): LayoutFile {
-  return layoutFileSchema.parse(JSON.parse(source))
+export function parseDiagramFile(source: string): DiagramFile {
+  return diagramFileSchema.parse(JSON.parse(source))
 }
 
-export function getPositionsFromLayoutFile(file: LayoutFile): Positions {
+export function getPositionsFromDiagramFile(file: DiagramFile): Positions {
   return new Map(
     file.tables.map((table) => [table.id, { x: table.x, y: table.y }]),
   )

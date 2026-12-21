@@ -22,7 +22,7 @@ const probes = {
     "import type { EdgeRouter } from '#src/ports'",
     "import { createLibavoidRouter } from '#src/adapters/libavoid/index'",
     "import { layoutSchema } from '#src/features/layout/operations/layout-schema'",
-    "import { toLayoutFile } from '../file'",
+    "import { toDiagramFile } from '../diagram-file'",
     "import type { RenderSvgInput } from '#src/features/render/model/svg'",
     "import { runCli } from '#src/cli/root'",
     "import { cloneState } from './optimizer/state'",
@@ -64,7 +64,7 @@ const probes = {
   ],
   'src/adapters/fs/probe.ts': [
     "import type { DiagramStore } from '#src/ports'",
-    "import { parseLayoutFile } from '#src/features/layout/index'",
+    "import { parseDiagramFile } from '#src/features/layout/index'",
     "import { runProfileCommand } from '#src/profile-cli/commands'",
   ],
   'src/profile-cli/spikes/probe.ts': [
@@ -79,7 +79,7 @@ const probes = {
   ],
   'src/cli/commands.ts': [
     "import { layoutSchema } from '#src/features/layout/index'",
-    "import { toLayoutFile } from '#src/features/layout/model/file'",
+    "import { toDiagramFile } from '#src/features/layout/model/diagram-file'",
   ],
   'src/cli/root.ts': [
     "import { createElkStartLayouts } from '#src/adapters/elk/index'",
@@ -92,7 +92,7 @@ const expectedViolations = [
   "src/adapters/elk/probe.ts: no-restricted-imports '#src/features/layout/operations/layout-schema'",
   "src/adapters/elk/probe.ts: no-restricted-imports '#src/worker/root'",
   "src/adapters/fs/probe.ts: no-restricted-imports '#src/profile-cli/commands'",
-  "src/cli/commands.ts: no-restricted-imports '#src/features/layout/model/file'",
+  "src/cli/commands.ts: no-restricted-imports '#src/features/layout/model/diagram-file'",
   "src/cli/main.ts: no-restricted-imports '#src/adapters/libavoid/index'",
   "src/cli/main.ts: no-restricted-imports './commands'",
   "src/features/bench/operations/probe.ts: no-restricted-imports '#src/adapters/worker-pool/index'",
@@ -105,7 +105,7 @@ const expectedViolations = [
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/features/layout/operations/layout-schema'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/features/render/model/svg'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/ports'",
-  "src/features/layout/model/probe.ts: no-restricted-imports '../file'",
+  "src/features/layout/model/probe.ts: no-restricted-imports '../diagram-file'",
   "src/features/render/index.ts: no-restricted-imports '#src/features/schema/model/model'",
   'src/features/render/model/probe.ts: no-process-env',
   "src/ports.ts: no-restricted-imports '#src/features/layout/model/optimizer/state'",

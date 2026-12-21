@@ -4,7 +4,7 @@ import {
   createInlinePool,
   type LayoutFileDeps,
   layoutSchema,
-  saveLayout,
+  saveDiagram,
 } from '#src/features/layout/index'
 import type {
   FixtureProfile,
@@ -65,7 +65,7 @@ export async function profileFixture(
       positions: result.positions,
       edges: result.edges,
     }
-    await saveLayout(deps, { path: layoutPath, ...diagram })
+    await saveDiagram(deps, { path: layoutPath, ...diagram })
     await saveSvg(deps, {
       path: layoutPath.replace(/\.json$/, '.svg'),
       ...diagram,

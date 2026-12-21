@@ -1,8 +1,8 @@
 import type {
+  DiagramFile,
   EvaluatePositionsJob,
   EvaluateStatesJob,
   FullCandidate,
-  LayoutFile,
   Positions,
   PositionsScore,
   RoutedEdge,
@@ -37,8 +37,11 @@ export interface EvaluationPool {
 
 export interface DiagramStore {
   readSchemaSource: (path: string) => Promise<string>
-  readLayout: (path: string) => Promise<LayoutFile>
-  writeLayout: (request: { path: string; layout: LayoutFile }) => Promise<void>
+  readDiagram: (path: string) => Promise<DiagramFile>
+  writeDiagram: (request: {
+    path: string
+    diagram: DiagramFile
+  }) => Promise<void>
   writeSvg: (request: { path: string; svg: string }) => Promise<void>
 }
 

@@ -4,7 +4,7 @@ import type { SchemaResult } from '#src/features/bench/model/model'
 import {
   type Displacement,
   type EvaluatedLayout,
-  toLayoutFile,
+  toDiagramFile,
 } from '#src/features/layout/index'
 import {
   type PageTable,
@@ -96,7 +96,7 @@ export async function writeSchemaOutputs({
     )
     await Bun.write(
       join(schemaDir, `${label}.json`),
-      `${JSON.stringify(toLayoutFile({ schema: variantSchema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
+      `${JSON.stringify(toDiagramFile({ schema: variantSchema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
     )
   }
 

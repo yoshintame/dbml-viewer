@@ -1,10 +1,10 @@
 export { inferClusters } from './model/analysis/index'
 export {
-  type LayoutFile,
-  layoutFileSchema,
-  parseLayoutFile,
-  toLayoutFile,
-} from './model/file'
+  type DiagramFile,
+  diagramFileSchema,
+  parseDiagramFile,
+  toDiagramFile,
+} from './model/diagram-file'
 export {
   type ClusterBox,
   getBounds,
@@ -59,6 +59,11 @@ export {
   type SeedResult,
 } from './model/optimizer/index'
 export {
+  getMovedTables,
+  getPinnedCandidates,
+  pinnedConfig,
+} from './model/pinned/index'
+export {
   countSharedSegments,
   getRouteLayout,
   type RoutedEdge,
@@ -67,11 +72,12 @@ export {
   simplifyPolyline,
 } from './model/routing/index'
 export { createInlinePool } from './operations/inline-pool'
+export { insertPinned, type PinnedInsertion } from './operations/insert-pinned'
 export {
   layoutDbmlFile,
   type LayoutFileDeps,
 } from './operations/layout-dbml-file'
-export { readLayoutPositions, saveLayout } from './operations/layout-file'
+export { readDiagramPositions, saveDiagram } from './operations/diagram-file'
 export {
   type LayoutDeps,
   layoutSchema,

@@ -1,15 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
-import { createInlinePool } from '#src/features/layout/index'
 import {
+  createInlinePool,
   getGroupBoxes,
+  getPinnedCandidates,
   getRectIntersectionArea,
   getTableRects,
-} from '#src/features/layout/model/geometry/index'
-import {
-  getPinnedCandidates,
   insertPinned,
-} from '#src/features/profile/model/pinned-insertion'
+} from '#src/features/layout/index'
 
 import { loadTestDeps, testPool } from './deps'
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
@@ -81,13 +79,10 @@ describe('pinned insertion', () => {
     const { router } = await loadTestDeps()
     const inlinePool = createInlinePool(router.routeEdges)
     const run = (parallel: boolean) =>
-      insertPinned({
-        schema,
-        base,
-        tableIds: ['added'],
-        evaluatePositions: (parallel ? testPool : inlinePool).evaluatePositions,
-        shortlistSize: undefined,
-      })
+      insertPinned(
+        { pool: parallel ? testPool : inlinePool },
+        { schema, base, tableIds: ['added'], shortlistSize: undefined },
+      )
     const [inline, pooled] = [await run(false), await run(true)]
 
     for (const [tableId, point] of base)
@@ -134,13 +129,15 @@ describe('pinned insertion', () => {
     expect(candidates.relaxedGroupFrame).toBe(true)
 
     const { router } = await loadTestDeps()
-    const insertion = await insertPinned({
-      schema: boxedSchema,
-      base: boxedBase,
-      tableIds: ['added'],
-      evaluatePositions: createInlinePool(router.routeEdges).evaluatePositions,
-      shortlistSize: 4,
-    })
+    const insertion = await insertPinned(
+      { pool: createInlinePool(router.routeEdges) },
+      {
+        schema: boxedSchema,
+        base: boxedBase,
+        tableIds: ['added'],
+        shortlistSize: 4,
+      },
+    )
     expect(insertion.relaxedGroupFrame).toBe(true)
     for (const [tableId, point] of boxedBase)
       expect(insertion.positions.get(tableId)).toEqual(point)
