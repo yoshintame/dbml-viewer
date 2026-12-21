@@ -1,9 +1,4 @@
-import {
-  Cardinality,
-  type Field,
-  type Ref,
-  type Schema,
-} from '#src/features/schema/index'
+import type { Field, ForeignKeyTarget } from '#src/features/schema/index'
 
 export enum DetailKind {
   Table = 'table',
@@ -11,47 +6,9 @@ export enum DetailKind {
   Group = 'group',
 }
 
-export function getForeignKeyTargetsByField(schema: Schema) {
-  const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
-  const targetsByField = new Map<string, string[]>()
-
-  for (const ref of schema.refs) {
-    const { from, to } = getForeignKeyDirection(ref)
-    const toTable = tablesById.get(to.tableId)
-    const toField = toTable?.fields[to.fieldIndex]
-    if (toTable === undefined || toField === undefined) continue
-    const key = getFieldKey({
-      tableId: from.tableId,
-      fieldIndex: from.fieldIndex,
-    })
-    targetsByField.set(key, [
-      ...(targetsByField.get(key) ?? []),
-      `${toTable.name}.${toField.name}`,
-    ])
-  }
-
-  return targetsByField
-}
-
-interface FieldKeyInput {
-  tableId: string
-  fieldIndex: number
-}
-
-export function getFieldKey({ tableId, fieldIndex }: FieldKeyInput) {
-  return JSON.stringify([tableId, fieldIndex])
-}
-
-function getForeignKeyDirection({ source, target }: Ref) {
-  return source.cardinality === Cardinality.One &&
-    target.cardinality === Cardinality.Many
-    ? { from: target, to: source }
-    : { from: source, to: target }
-}
-
 interface GetFieldFlagsInput {
   field: Field
-  foreignKeyTargets: string[]
+  foreignKeyTargets: ForeignKeyTarget[]
 }
 
 export function getFieldFlags({
@@ -60,7 +17,7 @@ export function getFieldFlags({
 }: GetFieldFlagsInput) {
   return [
     ...(field.isPrimaryKey ? ['PK'] : []),
-    ...foreignKeyTargets.map((target) => `FK → ${target}`),
+    ...foreignKeyTargets.map(({ table, field }) => `FK → ${table}.${field}`),
     ...(field.isNotNull ? ['not null'] : []),
     ...(field.isUnique ? ['unique'] : []),
     ...(field.defaultValue === undefined

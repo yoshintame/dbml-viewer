@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { Cardinality, parseDbml } from '#src/features/schema/index'
+import {
+  Cardinality,
+  getFieldKey,
+  getForeignKeyDirection,
+  getForeignKeyTargetsByField,
+  parseDbml,
+} from '#src/features/schema/index'
 
 import { makeField } from './support'
 
@@ -193,6 +199,59 @@ TableGroup other {
     ).toStrictEqual([
       { name: 'billing', note: 'Money and plans' },
       { name: 'other', note: 'Everything else.\nSecond line.' },
+    ])
+  })
+})
+
+describe('foreign keys', () => {
+  const schema = parseDbml({
+    name: 'keys',
+    source: `
+Table a {
+  id int [pk]
+}
+Table b {
+  id int [pk]
+  a_id int
+  twin_id int
+}
+Table c {
+  id int [pk]
+  b_id int
+}
+Ref: a.id < b.a_id
+Ref: b.twin_id - a.id
+Ref: c.b_id <> b.id
+`,
+  })
+
+  test('the many end of a ref is the foreign key, otherwise its first endpoint', () => {
+    expect(
+      schema.refs.map((ref) => {
+        const { from, to } = getForeignKeyDirection(ref)
+        return [from.tableId, from.fieldIndex, to.tableId, to.fieldIndex]
+      }),
+    ).toStrictEqual([
+      ['b', 1, 'a', 0],
+      ['b', 2, 'a', 0],
+      ['c', 1, 'b', 0],
+    ])
+  })
+
+  test('targets are listed per foreign key field by table and field name', () => {
+    expect([...getForeignKeyTargetsByField(schema)]).toStrictEqual([
+      [
+        getFieldKey({ tableId: 'b', fieldIndex: 1 }),
+        [{ table: 'a', field: 'id' }],
+      ],
+      [
+        getFieldKey({ tableId: 'b', fieldIndex: 2 }),
+        [{ table: 'a', field: 'id' }],
+      ],
+      [
+        getFieldKey({ tableId: 'c', fieldIndex: 1 }),
+        [{ table: 'b', field: 'id' }],
+      ],
     ])
   })
 })

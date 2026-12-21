@@ -127,7 +127,7 @@ Notes are plain text, multi-line allowed: they are kept as the parser returns th
 The SVG carries the details of every element itself, so a standalone SVG shows them as native tooltips and the page needs no second data source:
 
 - each table header is a `<g class="table-header" data-kind="table" data-table data-name [data-note]>`, each field row a `<g class="field" data-kind="field" data-table data-name data-type [data-flags] [data-note]>` with an invisible row rectangle as its hover area, and each TableGroup label band a `<g class="group-label" data-kind="group" data-group data-name [data-note]>`;
-- `data-flags` lists the field flags one per line in this order: `PK`, `FK → table.field`, `not null`, `unique`, `default <value>`, `increment`. A field is a foreign key when it is the many end of a ref, or the first endpoint of a one-to-one or many-to-many ref;
+- `data-flags` lists the field flags one per line in this order: `PK`, `FK → table.field`, `not null`, `unique`, `default <value>`, `increment`. A field is a foreign key when it is the many end of a ref, or the first endpoint of a one-to-one or many-to-many ref; this rule lives in the schema module (`getForeignKeyDirection`, `getForeignKeyTargetsByField`), the render module only formats it;
 - each of these groups starts with a `<title>` (name and type, the flags joined by ` · `, the note);
 - an element with a note gets a small corner triangle (`note-marker`): white on the table header, in the header colour on a field row, grey on the group label band.
 

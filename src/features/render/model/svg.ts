@@ -10,6 +10,9 @@ import {
 } from '#src/features/layout/index'
 import {
   Cardinality,
+  type ForeignKeyTarget,
+  getFieldKey,
+  getForeignKeyTargetsByField,
   type Group,
   type Schema,
   type Table,
@@ -22,8 +25,6 @@ import {
   getDetailAttributes,
   getDetailsTitle,
   getFieldFlags,
-  getFieldKey,
-  getForeignKeyTargetsByField,
 } from './details'
 import { escapeXmlAttribute, escapeXmlText } from './escape'
 import { formatNumber } from './format'
@@ -200,7 +201,7 @@ function renderCluster({ name, box }: RenderClusterInput) {
 interface RenderTableInput {
   table: Table
   rect: Rect
-  foreignKeyTargetsByField: Map<string, string[]>
+  foreignKeyTargetsByField: Map<string, ForeignKeyTarget[]>
 }
 
 function renderTable({
