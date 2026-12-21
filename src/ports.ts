@@ -2,6 +2,7 @@ import type {
   EvaluatePositionsJob,
   EvaluateStatesJob,
   FullCandidate,
+  LayoutFile,
   Positions,
   PositionsScore,
   RoutedEdge,
@@ -27,4 +28,11 @@ export interface EvaluationPool {
   runSeedJobs: (jobs: SeedJob[]) => Promise<SeedResult[]>
   evaluateStates: (job: EvaluateStatesJob) => Promise<FullCandidate[]>
   evaluatePositions: (job: EvaluatePositionsJob) => Promise<PositionsScore[]>
+}
+
+export interface DiagramStore {
+  readSchemaSource: (path: string) => Promise<string>
+  readLayout: (path: string) => Promise<LayoutFile>
+  writeLayout: (request: { path: string; layout: LayoutFile }) => Promise<void>
+  writeSvg: (request: { path: string; svg: string }) => Promise<void>
 }

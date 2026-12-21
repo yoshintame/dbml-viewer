@@ -70,6 +70,12 @@ export {
 } from './model/routing/index'
 export { createInlinePool } from './operations/inline-pool'
 export {
+  type LaidOutDbmlFile,
+  layoutDbmlFile,
+  type LayoutFileDeps,
+} from './operations/layout-dbml-file'
+export { readLayoutPositions, saveLayout } from './operations/layout-file'
+export {
   type LayoutDeps,
   layoutSchema,
   type OptimizerStats,

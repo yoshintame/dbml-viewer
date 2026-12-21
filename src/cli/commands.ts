@@ -5,17 +5,12 @@ import { match } from 'ts-pattern'
 
 import { runBench } from '#src/features/bench/index'
 import {
-  getDisplacement,
-  getPositionsFromLayoutFile,
-  type LayoutDeps,
-  layoutSchema,
+  layoutDbmlFile,
+  type LayoutFileDeps,
   optimizerConfig,
-  parseLayoutFile,
   parseRefinePasses,
-  toLayoutFile,
 } from '#src/features/layout/index'
-import { renderSvg } from '#src/features/render/index'
-import { parseDbml } from '#src/features/schema/index'
+import { saveSvg } from '#src/features/render/index'
 
 const usage = `Usage:
   bun run src/cli/main.ts layout <schema.dbml> [--prev layout.json] [--seed N] [--svg out.svg] -o layout.json
@@ -23,7 +18,7 @@ const usage = `Usage:
 
 interface RunCommandInput {
   argv: string[]
-  loadDeps: () => Promise<LayoutDeps>
+  loadDeps: () => Promise<LayoutFileDeps>
   benchOutRoot: string
 }
 
@@ -59,40 +54,19 @@ export async function runCommand({
         return 2
       }
       const deps = await loadDeps()
-      const name =
-        schemaPath
-          .split('/')
-          .at(-1)
-          ?.replace(/\.dbml$/, '') ?? 'schema'
-      const schema = parseDbml({
-        name,
-        source: await Bun.file(schemaPath).text(),
+      const { schema, result, displacement } = await layoutDbmlFile(deps, {
+        schemaPath,
+        layoutPath: values.out,
+        previousLayoutPath: values.prev,
+        seed,
       })
-      const previous =
-        values.prev === undefined
-          ? undefined
-          : getPositionsFromLayoutFile(
-              parseLayoutFile(await Bun.file(values.prev).text()),
-            )
-      const result = await layoutSchema(deps, { schema, seed, previous })
-      const laidOutSchema = { ...schema, clusters: result.clusters }
-      await Bun.write(
-        values.out,
-        `${JSON.stringify(toLayoutFile({ schema: laidOutSchema, positions: result.positions, edges: result.edges }), null, 2)}\n`,
-      )
       if (values.svg !== undefined)
-        await Bun.write(
-          values.svg,
-          renderSvg({
-            schema: laidOutSchema,
-            positions: result.positions,
-            edges: result.edges,
-          }),
-        )
-      const displacement =
-        previous === undefined
-          ? undefined
-          : getDisplacement({ previous, next: result.positions })
+        await saveSvg(deps, {
+          path: values.svg,
+          schema,
+          positions: result.positions,
+          edges: result.edges,
+        })
       console.log({
         score: Math.round(result.score.total),
         hard: result.metrics.hard,

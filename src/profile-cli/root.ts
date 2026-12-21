@@ -1,4 +1,5 @@
 import { createElkStartLayouts } from '#src/adapters/elk/index'
+import { createFsDiagramStore } from '#src/adapters/fs/index'
 import {
   createLibavoidRouter,
   createRouterSpikes,
@@ -23,6 +24,7 @@ async function loadProfileDeps(): Promise<ProfileCliDeps> {
     router: createLibavoidRouter(avoid),
     startLayouts: createElkStartLayouts(),
     pool: createWorkerPool(),
+    store: createFsDiagramStore(),
     routerSpikes: createRouterSpikes(avoid),
   }
 }

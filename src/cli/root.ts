@@ -1,11 +1,12 @@
 import { fileURLToPath } from 'node:url'
 
 import { createElkStartLayouts } from '#src/adapters/elk/index'
+import { createFsDiagramStore } from '#src/adapters/fs/index'
 import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
 import { createWorkerPool } from '#src/adapters/worker-pool/index'
 import {
   createInlinePool,
-  type LayoutDeps,
+  type LayoutFileDeps,
   optimizerConfig,
 } from '#src/features/layout/index'
 
@@ -22,7 +23,7 @@ export function runCli(argv: string[]) {
   )
 }
 
-async function loadLayoutDeps(): Promise<LayoutDeps> {
+async function loadLayoutDeps(): Promise<LayoutFileDeps> {
   const router = createLibavoidRouter(await loadAvoid())
   return {
     router,
@@ -30,5 +31,6 @@ async function loadLayoutDeps(): Promise<LayoutDeps> {
     pool: optimizerConfig.parallelSeeds
       ? createWorkerPool()
       : createInlinePool(router.routeEdges),
+    store: createFsDiagramStore(),
   }
 }

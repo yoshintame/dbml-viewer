@@ -2,15 +2,15 @@ import { omit } from 'es-toolkit'
 
 import {
   createInlinePool,
-  type LayoutDeps,
+  type LayoutFileDeps,
   layoutSchema,
-  toLayoutFile,
+  saveLayout,
 } from '#src/features/layout/index'
 import type {
   FixtureProfile,
   ProfileOptions,
 } from '#src/features/profile/model/fixture-profile'
-import { renderSvg } from '#src/features/render/index'
+import { saveSvg } from '#src/features/render/index'
 import { parseDbml } from '#src/features/schema/index'
 import {
   getProbeSnapshot,
@@ -27,10 +27,10 @@ interface ProfileFixtureInput {
 }
 
 export async function profileFixture(
-  deps: LayoutDeps,
+  deps: LayoutFileDeps,
   { name, dbmlPath, options, layoutPath }: ProfileFixtureInput,
 ): Promise<FixtureProfile> {
-  const source = await Bun.file(dbmlPath).text()
+  const source = await deps.store.readSchemaSource(dbmlPath)
   setProbeEnabled(true)
   resetProbe()
 
@@ -60,19 +60,16 @@ export async function profileFixture(
   setProbeEnabled(false)
 
   if (layoutPath !== undefined) {
-    const laidOut = { ...schema, clusters: result.clusters }
-    await Bun.write(
-      layoutPath,
-      `${JSON.stringify(toLayoutFile({ schema: laidOut, positions: result.positions, edges: result.edges }))}\n`,
-    )
-    await Bun.write(
-      layoutPath.replace(/\.json$/, '.svg'),
-      renderSvg({
-        schema: laidOut,
-        positions: result.positions,
-        edges: result.edges,
-      }),
-    )
+    const diagram = {
+      schema: { ...schema, clusters: result.clusters },
+      positions: result.positions,
+      edges: result.edges,
+    }
+    await saveLayout(deps, { path: layoutPath, ...diagram })
+    await saveSvg(deps, {
+      path: layoutPath.replace(/\.json$/, '.svg'),
+      ...diagram,
+    })
   }
 
   const stats = omit(result.stats, ['candidateScores'])
