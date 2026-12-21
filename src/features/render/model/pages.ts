@@ -1,4 +1,5 @@
-import { escape } from 'es-toolkit/string'
+import { escapeXmlAttribute, escapeXmlText } from './escape'
+import { renderViewerPage } from './viewer-page'
 
 export interface ComparisonPanel {
   label: string
@@ -18,8 +19,8 @@ export function renderComparisonPage({
   const panelsHtml = panels
     .map(
       ({ label, svgFile, viewFile }) => `<section class="panel">
-  <h2>${escape(label)} <a href="${escape(viewFile)}" target="_blank">full view</a></h2>
-  <div class="frame"><img src="${escape(svgFile)}" alt="Variant ${escape(label)}"></div>
+  <h2>${escapeXmlText(label)} <a href="${escapeXmlAttribute(viewFile)}" target="_blank">full view</a></h2>
+  <div class="frame"><img src="${escapeXmlAttribute(svgFile)}" alt="Variant ${escapeXmlAttribute(label)}"></div>
 </section>`,
     )
     .join('\n')
@@ -28,7 +29,7 @@ export function renderComparisonPage({
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${escape(schemaName)}: blind comparison</title>
+<title>${escapeXmlText(schemaName)}: blind comparison</title>
 <style>
 body { margin: 0; font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; background: #eef1f4; color: #1f2933; }
 header { padding: 16px 24px; }
@@ -41,7 +42,7 @@ main { display: grid; grid-template-columns: repeat(auto-fit, minmax(640px, 1fr)
 </style>
 </head>
 <body>
-<header><h1>${escape(schemaName)}</h1><p>Variants are shown in a shuffled order. The key is in a separate file.</p></header>
+<header><h1>${escapeXmlText(schemaName)}</h1><p>Variants are shown in a shuffled order. The key is in a separate file.</p></header>
 <main>
 ${panelsHtml}
 </main>
@@ -61,59 +62,12 @@ export function renderVariantPage({
   label,
   svg,
 }: RenderVariantPageInput) {
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>${escape(schemaName)}: ${escape(label)}</title>
-<style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #fafbfc; font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; }
-#stage { position: fixed; inset: 0; cursor: grab; touch-action: none; }
-#stage:active { cursor: grabbing; }
-#stage svg { display: block; user-select: none; }
-.hint { position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,.9); box-shadow: 0 1px 3px rgba(0,0,0,.15); font-size: 12px; color: #33475b; }
-</style>
-</head>
-<body>
-<div id="stage">
-${svg}
-</div>
-<div class="hint"><strong>${escape(label)}</strong> · scroll to zoom, drag to pan, double-click to fit · <a href="index.html">back</a></div>
-<script>
-const svg = document.querySelector('#stage svg')
-const initial = svg.getAttribute('viewBox').split(' ').map(Number)
-let box = [...initial]
-let grabbed
-const apply = () => svg.setAttribute('viewBox', box.join(' '))
-const toDiagram = (event) =>
-  new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse())
-svg.addEventListener('wheel', (event) => {
-  event.preventDefault()
-  const factor = Math.exp(event.deltaY * 0.0015)
-  const anchor = toDiagram(event)
-  box = [anchor.x - (anchor.x - box[0]) * factor, anchor.y - (anchor.y - box[1]) * factor, box[2] * factor, box[3] * factor]
-  apply()
-}, { passive: false })
-svg.addEventListener('pointerdown', (event) => {
-  grabbed = toDiagram(event)
-  svg.setPointerCapture(event.pointerId)
-})
-svg.addEventListener('pointermove', (event) => {
-  if (grabbed === undefined) return
-  if (event.buttons === 0) { grabbed = undefined; return }
-  const current = toDiagram(event)
-  box = [box[0] - (current.x - grabbed.x), box[1] - (current.y - grabbed.y), box[2], box[3]]
-  apply()
-})
-const release = () => { grabbed = undefined }
-svg.addEventListener('pointerup', release)
-svg.addEventListener('pointercancel', release)
-svg.addEventListener('lostpointercapture', release)
-svg.addEventListener('dblclick', () => { box = [...initial]; apply() })
-</script>
-</body>
-</html>
-`
+  return renderViewerPage({
+    title: `${schemaName}: ${label}`,
+    svg,
+    label,
+    backHref: 'index.html',
+  })
 }
 
 export interface PageTable {
@@ -137,7 +91,7 @@ export function renderMetricsPage({
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${escape(title)}</title>
+<title>${escapeXmlText(title)}</title>
 <style>
 body { font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; margin: 24px; color: #1f2933; }
 table { border-collapse: collapse; font-size: 13px; }
@@ -147,8 +101,8 @@ tr:nth-child(even) td { background: #f6f8fa; }
 </style>
 </head>
 <body>
-<h1>${escape(title)}</h1>
-${notes.map((note) => `<p>${escape(note)}</p>`).join('\n')}
+<h1>${escapeXmlText(title)}</h1>
+${notes.map((note) => `<p>${escapeXmlText(note)}</p>`).join('\n')}
 ${tables.map((table) => renderHtmlTable(table)).join('\n')}
 </body>
 </html>
@@ -156,14 +110,16 @@ ${tables.map((table) => renderHtmlTable(table)).join('\n')}
 }
 
 function renderHtmlTable({ title, columns, rows }: PageTable) {
-  const header = columns.map((column) => `<th>${escape(column)}</th>`).join('')
+  const header = columns
+    .map((column) => `<th>${escapeXmlText(column)}</th>`)
+    .join('')
   const body = rows
     .map(
       (row) =>
-        `<tr>${row.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`,
+        `<tr>${row.map((cell) => `<td>${escapeXmlText(cell)}</td>`).join('')}</tr>`,
     )
     .join('\n')
-  return `<h2>${escape(title)}</h2>
+  return `<h2>${escapeXmlText(title)}</h2>
 <table>
 <thead><tr>${header}</tr></thead>
 <tbody>
@@ -202,7 +158,7 @@ export function renderIndexPage({ entries }: RenderIndexPageInput) {
   const items = entries
     .map(
       ({ name, tables, refs }) =>
-        `<li><a href="${escape(encodeURIComponent(name))}/index.html">${escape(name)}</a> (${tables} tables, ${refs} refs)</li>`,
+        `<li><a href="${escapeXmlAttribute(encodeURIComponent(name))}/index.html">${escapeXmlText(name)}</a> (${tables} tables, ${refs} refs)</li>`,
     )
     .join('\n')
   return `<!doctype html>

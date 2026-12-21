@@ -15,10 +15,10 @@ import {
   type RoutedDiagram,
   saveDiagram,
 } from '#src/features/layout/index'
-import { saveSvg } from '#src/features/render/index'
+import { savePage, saveSvg } from '#src/features/render/index'
 
 const usage = `Usage:
-  bun run src/cli/main.ts layout <schema.dbml> [--relayout] [--layout-cache] [--seed N] [-o diagram.json] [--svg out.svg]
+  bun run src/cli/main.ts layout <schema.dbml> [--relayout] [--layout-cache] [--seed N] [-o diagram.json] [--svg out.svg] [--html page.html]
   bun run src/cli/main.ts bench [--only a,b] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
 
 const needsRelayoutExitCode = 3
@@ -48,6 +48,7 @@ export async function runCommand({
       'layout-cache': { type: 'boolean', default: false },
       seed: { type: 'string', default: '1' },
       svg: { type: 'string' },
+      html: { type: 'string' },
       only: { type: 'string' },
       stability: { type: 'string', default: 'sakila,northwind' },
       scale: { type: 'string', default: '1' },
@@ -91,6 +92,8 @@ export async function runCommand({
             await saveDiagram(deps, { path: values.out, ...diagram })
           if (values.svg !== undefined)
             await saveSvg(deps, { path: values.svg, ...diagram })
+          if (values.html !== undefined)
+            await savePage(deps, { path: values.html, ...diagram })
           console.log({
             ...summary,
             layout: layoutPath,

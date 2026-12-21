@@ -263,8 +263,9 @@ describe('diagram and SVG outputs', () => {
     ])
   })
 
-  test('the SVG can be written to a device such as /dev/null', async () => {
+  test('the SVG and the viewer page can be written to a device such as /dev/null', async () => {
     await store.writeSvg({ path: '/dev/null', svg: '<svg/>' })
+    await store.writePage({ path: '/dev/null', html: '<!doctype html>' })
 
     expect(lstatSync('/dev/null').isCharacterDevice()).toBe(true)
   })

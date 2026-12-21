@@ -1,5 +1,3 @@
-import { escape } from 'es-toolkit/string'
-
 import {
   getClusterBoxes,
   getDiagramBounds,
@@ -12,10 +10,21 @@ import {
 } from '#src/features/layout/index'
 import {
   Cardinality,
+  type Group,
   type Schema,
   type Table,
 } from '#src/features/schema/index'
 
+import {
+  DetailKind,
+  type ElementDetails,
+  getDetailAttributes,
+  getDetailsTitle,
+  getFieldFlags,
+  getFieldKey,
+  getForeignKeyTargetsByField,
+} from './details'
+import { escapeXmlAttribute, escapeXmlText } from './escape'
 import { formatNumber } from './format'
 import { getRoundedPath } from './path'
 
@@ -39,6 +48,7 @@ const style = {
   ],
   fontFamily: 'Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif',
   monoFamily: 'JetBrains Mono, SFMono-Regular, Menlo, Consolas, monospace',
+  noteMarkerSize: 7,
 } as const
 
 interface RenderSvgInput {
@@ -63,10 +73,11 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
     bounds.height + 2 * style.margin,
   ]
   const cardinalityByRef = new Map(schema.refs.map((ref) => [ref.id, ref]))
+  const foreignKeyTargetsByField = getForeignKeyTargetsByField(schema)
 
   const groupsSvg = groupBoxes.map(({ group, box }) =>
     renderGroup({
-      name: group.name,
+      group,
       box,
       color:
         group.color ??
@@ -81,7 +92,9 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
   )
   const tablesSvg = schema.tables.flatMap((table) => {
     const rect = rectsByTable.get(table.id)
-    return rect === undefined ? [] : [renderTable({ table, rect })]
+    return rect === undefined
+      ? []
+      : [renderTable({ table, rect, foreignKeyTargetsByField })]
   })
   const edgesSvg = edges.flatMap((edge) => {
     const ref = cardinalityByRef.get(edge.refId)
@@ -118,17 +131,40 @@ function renderMarkers() {
 }
 
 interface RenderGroupInput {
-  name: string
+  group: Group
   box: Rect
   color: string
 }
 
-function renderGroup({ name, box, color }: RenderGroupInput) {
+function renderGroup({ group, box, color }: RenderGroupInput) {
+  const label = renderDetailsGroup({
+    className: 'group-label',
+    details: {
+      kind: DetailKind.Group,
+      group: group.id,
+      name: group.name,
+      flags: [],
+      note: group.note,
+    },
+    content: [
+      `<path d="M ${formatNumber(box.x)} ${formatNumber(box.y + tableGeometry.groupHeaderHeight - 8)} v -${tableGeometry.groupHeaderHeight - 14} a 6 6 0 0 1 6 -6 h ${formatNumber(box.width - 12)} a 6 6 0 0 1 6 6 v ${tableGeometry.groupHeaderHeight - 14} z" fill="#000" fill-opacity="0.07"/>`,
+      `<text x="${formatNumber(box.x + 12)}" y="${formatNumber(box.y + 19)}" font-size="13" font-weight="600" fill="#33475b">${escapeXmlText(group.name)}</text>`,
+      ...(group.note === undefined
+        ? []
+        : [
+            renderNoteMarker({
+              right: box.x + box.width - 4,
+              top: box.y + 4,
+              fill: '#33475b',
+              opacity: 0.35,
+            }),
+          ]),
+    ],
+  })
   return [
     `<g class="group">`,
-    `<rect x="${formatNumber(box.x)}" y="${formatNumber(box.y)}" width="${formatNumber(box.width)}" height="${formatNumber(box.height)}" rx="6" fill="${escape(color)}" stroke="#b8c4d0" stroke-width="1"/>`,
-    `<path d="M ${formatNumber(box.x)} ${formatNumber(box.y + tableGeometry.groupHeaderHeight - 8)} v -${tableGeometry.groupHeaderHeight - 14} a 6 6 0 0 1 6 -6 h ${formatNumber(box.width - 12)} a 6 6 0 0 1 6 6 v ${tableGeometry.groupHeaderHeight - 14} z" fill="#000" fill-opacity="0.07"/>`,
-    `<text x="${formatNumber(box.x + 12)}" y="${formatNumber(box.y + 19)}" font-size="13" font-weight="600" fill="#33475b">${escape(name)}</text>`,
+    `<rect x="${formatNumber(box.x)}" y="${formatNumber(box.y)}" width="${formatNumber(box.width)}" height="${formatNumber(box.height)}" rx="6" fill="${escapeXmlAttribute(color)}" stroke="#b8c4d0" stroke-width="1"/>`,
+    label,
     '</g>',
   ].join('\n')
 }
@@ -142,7 +178,7 @@ function renderCluster({ name, box }: RenderClusterInput) {
   return [
     `<g class="cluster">`,
     `<rect x="${formatNumber(box.x)}" y="${formatNumber(box.y)}" width="${formatNumber(box.width)}" height="${formatNumber(box.height)}" rx="8" fill="#ffffff" fill-opacity="0.35" stroke="${style.clusterStrokeColor}" stroke-width="1" stroke-dasharray="6 4"/>`,
-    `<text x="${formatNumber(box.x + 10)}" y="${formatNumber(box.y + 16)}" font-size="11" font-style="italic" fill="${style.clusterTextColor}">${escape(`auto: ${name}`)}</text>`,
+    `<text x="${formatNumber(box.x + 10)}" y="${formatNumber(box.y + 16)}" font-size="11" font-style="italic" fill="${style.clusterTextColor}">${escapeXmlText(`auto: ${name}`)}</text>`,
     '</g>',
   ].join('\n')
 }
@@ -150,27 +186,127 @@ function renderCluster({ name, box }: RenderClusterInput) {
 interface RenderTableInput {
   table: Table
   rect: Rect
+  foreignKeyTargetsByField: Map<string, string[]>
 }
 
-function renderTable({ table, rect }: RenderTableInput) {
-  const header = [
-    `<rect x="${formatNumber(rect.x)}" y="${formatNumber(rect.y)}" width="${formatNumber(rect.width)}" height="${formatNumber(rect.height)}" rx="4" fill="#ffffff" stroke="${style.tableBorderColor}"/>`,
-    `<path d="M ${formatNumber(rect.x)} ${formatNumber(rect.y + tableGeometry.headerHeight)} v -${tableGeometry.headerHeight - 4} a 4 4 0 0 1 4 -4 h ${formatNumber(rect.width - 8)} a 4 4 0 0 1 4 4 v ${tableGeometry.headerHeight - 4} z" fill="${escape(table.headerColor ?? style.tableHeaderColor)}"/>`,
-    `<text x="${formatNumber(rect.x + 10)}" y="${formatNumber(rect.y + 21)}" font-size="13" font-weight="600" fill="#ffffff">${escape(table.name)}</text>`,
-  ]
+function renderTable({
+  table,
+  rect,
+  foreignKeyTargetsByField,
+}: RenderTableInput) {
+  const headerColor = table.headerColor ?? style.tableHeaderColor
+  const header = renderDetailsGroup({
+    className: 'table-header',
+    details: {
+      kind: DetailKind.Table,
+      table: table.id,
+      name: table.name,
+      flags: [],
+      note: table.note,
+    },
+    content: [
+      `<path d="M ${formatNumber(rect.x)} ${formatNumber(rect.y + tableGeometry.headerHeight)} v -${tableGeometry.headerHeight - 4} a 4 4 0 0 1 4 -4 h ${formatNumber(rect.width - 8)} a 4 4 0 0 1 4 4 v ${tableGeometry.headerHeight - 4} z" fill="${escapeXmlAttribute(headerColor)}"/>`,
+      `<text x="${formatNumber(rect.x + 10)}" y="${formatNumber(rect.y + 21)}" font-size="13" font-weight="600" fill="#ffffff">${escapeXmlText(table.name)}</text>`,
+      ...(table.note === undefined
+        ? []
+        : [
+            renderNoteMarker({
+              right: rect.x + rect.width - 3,
+              top: rect.y + 3,
+              fill: '#ffffff',
+              opacity: 0.75,
+            }),
+          ]),
+    ],
+  })
   const rows = table.fields.map((field, index) => {
     const top =
       rect.y + tableGeometry.headerHeight + index * tableGeometry.rowHeight
     const baseline = top + tableGeometry.rowHeight / 2 + 4
+    const flags = getFieldFlags({
+      field,
+      foreignKeyTargets:
+        foreignKeyTargetsByField.get(
+          getFieldKey({ tableId: table.id, fieldIndex: index }),
+        ) ?? [],
+    })
     const separator =
       index === 0
         ? ''
         : `<line x1="${formatNumber(rect.x)}" x2="${formatNumber(rect.x + rect.width)}" y1="${formatNumber(top)}" y2="${formatNumber(top)}" stroke="#edf0f3"/>`
-    return [
-      separator,
-      `<text x="${formatNumber(rect.x + 10)}" y="${formatNumber(baseline)}" font-size="12" fill="#1f2933"${field.isPrimaryKey ? ' font-weight="700"' : ''}>${escape(field.name)}</text>`,
-      `<text x="${formatNumber(rect.x + rect.width - 10)}" y="${formatNumber(baseline)}" font-size="11" fill="#6b7785" text-anchor="end" font-family="${style.monoFamily}">${escape(field.type)}</text>`,
-    ].join('')
+    return renderDetailsGroup({
+      className: 'field',
+      details: {
+        kind: DetailKind.Field,
+        table: table.id,
+        name: field.name,
+        type: field.type,
+        flags,
+        note: field.note,
+      },
+      content: [
+        `<rect class="row" x="${formatNumber(rect.x)}" y="${formatNumber(top)}" width="${formatNumber(rect.width)}" height="${tableGeometry.rowHeight}" fill="#ffffff" fill-opacity="0"/>`,
+        [
+          separator,
+          `<text x="${formatNumber(rect.x + 10)}" y="${formatNumber(baseline)}" font-size="12" fill="#1f2933"${field.isPrimaryKey ? ' font-weight="700"' : ''}>${escapeXmlText(field.name)}</text>`,
+          `<text x="${formatNumber(rect.x + rect.width - 10)}" y="${formatNumber(baseline)}" font-size="11" fill="#6b7785" text-anchor="end" font-family="${style.monoFamily}">${escapeXmlText(field.type)}</text>`,
+        ].join(''),
+        ...(field.note === undefined
+          ? []
+          : [
+              renderNoteMarker({
+                right: rect.x + rect.width - 1,
+                top: top + 1,
+                fill: headerColor,
+                opacity: 0.55,
+              }),
+            ]),
+      ],
+    })
   })
-  return ['<g class="table">', ...header, ...rows, '</g>'].join('\n')
+  return [
+    '<g class="table">',
+    `<rect x="${formatNumber(rect.x)}" y="${formatNumber(rect.y)}" width="${formatNumber(rect.width)}" height="${formatNumber(rect.height)}" rx="4" fill="#ffffff" stroke="${style.tableBorderColor}"/>`,
+    header,
+    ...rows,
+    '</g>',
+  ].join('\n')
+}
+
+interface RenderDetailsGroupInput {
+  className: string
+  details: ElementDetails
+  content: string[]
+}
+
+function renderDetailsGroup({
+  className,
+  details,
+  content,
+}: RenderDetailsGroupInput) {
+  const attributes = getDetailAttributes(details).map(
+    ({ attribute, value }) => ` ${attribute}="${escapeXmlAttribute(value)}"`,
+  )
+  return [
+    `<g class="${className}"${attributes.join('')}>`,
+    `<title>${escapeXmlText(getDetailsTitle(details))}</title>`,
+    ...content,
+    '</g>',
+  ].join('\n')
+}
+
+interface RenderNoteMarkerInput {
+  right: number
+  top: number
+  fill: string
+  opacity: number
+}
+
+function renderNoteMarker({
+  right,
+  top,
+  fill,
+  opacity,
+}: RenderNoteMarkerInput) {
+  return `<path class="note-marker" d="M ${formatNumber(right - style.noteMarkerSize)} ${formatNumber(top)} h ${style.noteMarkerSize} v ${style.noteMarkerSize} z" fill="${escapeXmlAttribute(fill)}" fill-opacity="${opacity}"/>`
 }

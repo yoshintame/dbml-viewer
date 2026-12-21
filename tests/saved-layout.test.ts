@@ -649,6 +649,7 @@ function createFakeDeps({ source, layout }: FakeDepsInput) {
       return Promise.resolve({ kind: 'written' as const })
     },
     writeSvg: unused,
+    writePage: unused,
   } satisfies DiagramStore
   const pool = {
     runSeedJobs: unused,

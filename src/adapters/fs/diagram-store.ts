@@ -43,6 +43,9 @@ export function createFsDiagramStore() {
     writeSvg: async ({ path, svg }) => {
       await Bun.write(path, svg)
     },
+    writePage: async ({ path, html }) => {
+      await Bun.write(path, html)
+    },
   } satisfies DiagramStore
 }
 

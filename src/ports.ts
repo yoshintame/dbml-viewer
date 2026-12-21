@@ -51,6 +51,7 @@ export interface DiagramStore {
     layout: SavedLayout
   }) => Promise<SavedLayoutWrite>
   writeSvg: (request: { path: string; svg: string }) => Promise<void>
+  writePage: (request: { path: string; html: string }) => Promise<void>
 }
 
 export interface ProfileRuns {
