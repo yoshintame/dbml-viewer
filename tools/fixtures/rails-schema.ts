@@ -3,7 +3,7 @@ import { type Column, emit, type RefDef, type TableDef } from './emit'
 const [path, ...header] = process.argv.slice(2)
 if (path === undefined)
   throw new Error('usage: rails-schema.ts <schema.rb> [header line...]')
-const lines = (await Bun.file(path).text()).split('\n')
+const lines = (await Bun.file(path).text()).split(/\r?\n/)
 
 const str = (text: string, name: string) =>
   new RegExp(`\\b${name}: "([^"]+)"`).exec(text)?.[1]

@@ -136,12 +136,19 @@ Bench variants: `hand` (when a `.dbdiagram` exists), `elk-layered`, `elk-stress`
 ### Profiling
 
 ```sh
-bun run profile sakila wide-world-importers magento   # phase breakdown per fixture -> out/profile/report.<tag>.md
-bun run profile report                                 # one report (with a scaling table) over every profile JSON of the tag
-bun run profile adventure-works --cpu-prof --seeds 1   # inline run under Bun's sampling profiler -> out/profile/cpu.<name>.<tag>.md
+bun run profile sakila wide-world-importers adventure-works   # phase breakdown per fixture -> out/profile/report.<tag>.md
+bun run profile report                                         # one report (with a scaling table) over every profile JSON of the tag
+bun run profile adventure-works --cpu-prof --seeds 1           # inline run under Bun's sampling profiler -> out/profile/cpu.<name>.<tag>.md
+bun run profile incremental sakila --base out/profile/sakila.s1-k5-workers.layout.json --skip-prev
+```
+
+The larger runs use `forem` and `magento`, private fixtures: they are not in the repository and are generated into `fixtures/private/` with the converters in `tools/fixtures/` (commands in [`fixtures/public/README.md`](fixtures/public/README.md#forem-and-magento-generated-locally)). `profile`, `bench` and `tools/profile-seeds/run.sh` take a private fixture by name like a public one. Once generated:
+
+```sh
+bun run profile magento forem                                                           # default tunings -> out/profile/<name>.s1-k5-workers.layout.json
 bun run profile incremental magento --base out/profile/magento.s1-k5-workers.layout.json --skip-prev
-bun run profile scene magento --base out/profile/magento.s1-k5-workers.layout.json   # libavoid WASM vs native on one layout
-bun run profile forem --no-final-nudge --refine-prefilter 0                             # engine tunings off, see below
+bun run profile scene magento --base out/profile/magento.s1-k5-workers.layout.json     # libavoid WASM vs native on one layout
+bun run profile forem --no-final-nudge --refine-prefilter 0                             # engine tunings off, see below -> forem.s1-k5-workers-no-fn-pf0.*
 bun run profile router-options forem --base out/profile/forem.s1-k5-workers.layout.json # cost and quality of each libavoid option on one layout
 bun run profile router-session forem --base out/profile/forem.s1-k5-workers.layout.json # one kept-alive Router with moveShape vs fresh routing
 bun run profile hierarchical magento --seeds 1                                          # rough hierarchical first build: groups separately, then packed
@@ -197,8 +204,8 @@ Only absolute paths to existing regular `.dbml` files (also after resolving syml
 
 ## Fixtures
 
-- `fixtures/public/`: Sakila, Chinook, Northwind and WideWorldImporters as DBML, plus three large real schemas for profiling at target sizes: AdventureWorks (71 tables, 5 groups), Forem (136 tables, ungrouped) and a 26-module Magento 2 subset (255 tables, 26 groups); sources and licenses are in `fixtures/public/README.md`, converters in `tools/fixtures/`.
-- `fixtures/private/` is gitignored. It holds work schemas; a `<name>.dbdiagram` next to `<name>.dbml` adds the hand layout from `defaultView.tablePositions` as the `hand` variant.
+- `fixtures/public/`: Sakila, Chinook, Northwind and WideWorldImporters as DBML, plus AdventureWorks (71 tables, 5 groups) as a large real schema; sources and licenses are in `fixtures/public/README.md`, converters in `tools/fixtures/`.
+- `fixtures/private/` is gitignored. It holds work schemas and the two largest profiling schemas, Forem (136 tables, ungrouped) and a 26-module Magento 2 subset (255 tables, 26 groups). Their sources are under AGPL-3.0 and OSL-3.0, so they are not distributed with the repository; `tools/fixtures/` converts them from a local upstream checkout (commands in `fixtures/public/README.md`). A `<name>.dbdiagram` next to `<name>.dbml` adds the hand layout from `defaultView.tablePositions` as the `hand` variant.
 
 ## Parsed DBML
 
@@ -305,4 +312,4 @@ The trusted publisher exists before the push: that push already starts the `rele
 
 Copyright 2026 Mikhail Ivanov. dbml-viewer is licensed under the Apache License 2.0, see [`LICENSE`](LICENSE).
 
-The fixtures in `fixtures/public/` keep their own licenses (MIT, BSD 3-clause, AGPL-3.0 for Forem, OSL-3.0 for Magento), listed in [`fixtures/public/README.md`](fixtures/public/README.md); the Apache License does not apply to them. They are not part of the npm package.
+The fixtures in `fixtures/public/` keep their own licenses (MIT, BSD 3-clause), listed in [`fixtures/public/README.md`](fixtures/public/README.md); the Apache License does not apply to them. Their license texts and upstream copyright notices are in [`fixtures/public/LICENSES/`](fixtures/public/LICENSES/). They are not part of the npm package.
