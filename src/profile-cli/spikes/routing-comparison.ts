@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { type RoutingScene, timeWasmRouting } from './scene'
 
-const nativeBinaryPath = '.cache/libavoid/route-scene'
+const nativeBinaryLabel = '.cache/libavoid/route-scene'
 
 const nativeTimingSchema = z.object({
   repeat: z.number(),
@@ -29,6 +29,7 @@ interface CompareRoutingInput {
   scenePath: string
   avoid: Avoid
   repeat: number
+  nativeBinaryPath: string
 }
 
 export async function compareRouting({
@@ -37,6 +38,7 @@ export async function compareRouting({
   scenePath,
   avoid,
   repeat,
+  nativeBinaryPath,
 }: CompareRoutingInput) {
   const hasNative = await Bun.file(nativeBinaryPath).exists()
   const rows: RoutingRow[] = []
@@ -55,6 +57,7 @@ export async function compareRouting({
     })
     if (hasNative) {
       const native = await runNative({
+        nativeBinaryPath,
         scenePath,
         repeat,
         nudgeCommonEndPoint,
@@ -66,7 +69,7 @@ export async function compareRouting({
   return [
     `# libavoid routing: WASM vs native, ${name}`,
     '',
-    `${scene.rects.length} shapes, ${scene.pins.length} pins, ${scene.connectors.length} connectors; mean of ${repeat} runs after 2 warm-up runs (WASM). Native: ${hasNative ? `\`${nativeBinaryPath}\` built by \`tools/libavoid-bench/build.sh\`` : 'not built'}.`,
+    `${scene.rects.length} shapes, ${scene.pins.length} pins, ${scene.connectors.length} connectors; mean of ${repeat} runs after 2 warm-up runs (WASM). Native: ${hasNative ? `\`${nativeBinaryLabel}\` built by \`tools/libavoid-bench/build.sh\`` : 'not built'}.`,
     '',
     '| Engine | Setup ms | processTransaction ms | Read routes ms | Delete ms | Total ms | Route points |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -78,12 +81,14 @@ export async function compareRouting({
 }
 
 interface RunNativeInput {
+  nativeBinaryPath: string
   scenePath: string
   repeat: number
   nudgeCommonEndPoint: boolean
 }
 
 async function runNative({
+  nativeBinaryPath,
   scenePath,
   repeat,
   nudgeCommonEndPoint,

@@ -19,7 +19,7 @@ export interface RefDef {
   oneToOne: boolean
 }
 
-export interface GroupDef {
+interface GroupDef {
   name: string
   tables: string[]
 }
@@ -33,7 +33,7 @@ interface EmitInput {
 
 const plainIdentifier = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-export function ident(name: string) {
+function ident(name: string) {
   return plainIdentifier.test(name) ? name : `"${name}"`
 }
 
@@ -75,7 +75,7 @@ function emitGroup(group: GroupDef) {
   ].join('\n')
 }
 
-export function validate({ tables, refs, groups }: Omit<EmitInput, 'header'>) {
+function validate({ tables, refs, groups }: Omit<EmitInput, 'header'>) {
   const byName = new Map<string, TableDef>()
   for (const table of tables) {
     if (byName.has(table.name)) throw new Error(`duplicate table ${table.name}`)

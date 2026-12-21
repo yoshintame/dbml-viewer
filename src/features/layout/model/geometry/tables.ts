@@ -44,7 +44,7 @@ interface GetTableRectInput {
   position: Point
 }
 
-export function getTableRect({ table, position }: GetTableRectInput): Rect {
+function getTableRect({ table, position }: GetTableRectInput): Rect {
   return {
     x: position.x,
     y: position.y,

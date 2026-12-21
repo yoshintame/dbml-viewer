@@ -1,18 +1,7 @@
-export {
-  computeMetrics,
-  type HardMetrics,
-  type Metrics,
-  type SoftMetrics,
-} from './compute'
+export { computeMetrics, type Metrics } from './compute'
 export {
   type EvaluatedLayout,
   evaluateLayout,
   type LayoutEvaluation,
 } from './evaluate'
-export {
-  cheapScoreWeights,
-  type ScoreBreakdown,
-  type ScoreWeights,
-  scoreMetrics,
-  scoreWeights,
-} from './score'
+export { cheapScoreWeights, scoreMetrics, scoreWeights } from './score'

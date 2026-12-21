@@ -1,27 +1,35 @@
 # Public DBML fixtures
 
-Well-known sample database schemas and open-source application schemas converted to DBML. They are inputs for the ER-diagram layout prototype. Each file has the schema only: no data, indexes, defaults, checks, notes, views, triggers or procedures. Every file parses with `@dbml/core` 13.1.1 (`new Parser().parse(text, 'dbmlv2')`), and every `Ref` points at an existing table and column.
+Well-known sample database schemas converted to DBML. They are inputs for the ER-diagram layout prototype. Two larger schemas used for profiling, Forem and Magento, are not distributed with the repository; see [Forem and Magento](#forem-and-magento-generated-locally). Each file has the schema only: no data, indexes, defaults, checks, notes, views, triggers or procedures. Every file parses with `@dbml/core` 13.1.1 (`new Parser().parse(text, 'dbmlv2')`), and every `Ref` points at an existing table and column.
 
-| File | Tables | Refs | Groups | Source | License (as found) |
-| --- | ---: | ---: | ---: | --- | --- |
-| `sakila.dbml` | 16 | 22 (21 `>`, 1 `-`) | 4 | MySQL Sakila v1.5: <https://downloads.mysql.com/docs/sakila-db.tar.gz> (linked from <https://dev.mysql.com/doc/index-other.html>), file `sakila-schema.sql` | New BSD (BSD 3-clause). The license text is in the header of `sakila-schema.sql`, under "Copyright (c) 2006, 2026, Oracle and/or its affiliates". |
-| `chinook.dbml` | 11 | 11 | 0 | Chinook v1.4.5: <https://github.com/lerocha/chinook-database>, file `ChinookDatabase/DataSources/Chinook_MySql.sql` (commit `c14389e`) | MIT. `LICENSE.md` in the repo has the MIT text, "Copyright (c) 2008-2024 Luis Rocha", and the script header links to it. GitHub's API reports `NOASSERTION` only because the file has an extra title line. |
-| `northwind.dbml` | 13 | 13 | 3 | Northwind: <https://github.com/microsoft/sql-server-samples>, file `samples/databases/northwind-pubs/instnwnd.sql` (commit `2f85f37`) | MIT. The repo-wide `license.txt` reads "Microsoft SQL Server Sample Code, Copyright (c) Microsoft Corporation, MIT License". The script's own header still says "Copyright Microsoft, Inc. 1994 - 2000, All Rights Reserved" from the SQL Server 2000 era, and the folder has no separate license. |
-| `wide-world-importers.dbml` | 32 | 69 (68 `>`, 1 `-`) | 4 | WideWorldImporters OLTP: <https://github.com/microsoft/sql-server-samples>, files `samples/databases/wide-world-importers/wwi-ssdt/wwi-ssdt/{Application,Purchasing,Sales,Warehouse}/Tables/*.sql` (commit `fc28625`) | MIT, from the same repo-wide `license.txt`. The SSDT table files and the WWI README contain no license text of their own. |
-| `adventure-works.dbml` | 71 | 90 (84 `>`, 6 `-`) | 5 | AdventureWorks OLTP: <https://github.com/microsoft/sql-server-samples>, file `samples/databases/adventure-works/oltp-install-script/instawdb.sql` (commit `1346b94`) | MIT, from the same repo-wide `license.txt`. The script header says only "Copyright (C) Microsoft Corporation. All rights reserved." and has no license text of its own. |
-| `forem.dbml` | 136 | 143 (137 `>`, 6 `-`) | 0 | Forem (the platform behind dev.to): <https://github.com/forem/forem>, file `db/schema.rb` (commit `c92dfa9`, 2026-12-11) | AGPL-3.0. `LICENSE.md` in the repo is the plain GNU AGPL v3 text; `schema.rb` has no license header. |
-| `magento.dbml` | 255 | 328 (323 `>`, 5 `-`) | 26 | Magento Open Source 2.4: <https://github.com/magento/magento2>, files `app/code/Magento/<Module>/etc/db_schema.xml` for 26 modules (branch `2.4-develop`, commit `cac887c`, 2026-12-11) | OSL-3.0. `COPYING.txt` reads "Copyright © 2013-present Magento, Inc." and says each source file is licensed under OSL 3.0 (or the commercial MEE license, which does not apply to Open Source); `LICENSE.txt` has the OSL 3.0 text. The `db_schema.xml` headers say only "Copyright 2018 Adobe, All Rights Reserved". |
+| File                        | Tables |               Refs | Groups | Source                                                                                                                                                                                                                | License (as found)                                                                                                                                                                                                                                                                                 |
+| --------------------------- | -----: | -----------------: | -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sakila.dbml`               |     16 | 22 (21 `>`, 1 `-`) |      4 | MySQL Sakila v1.5: <https://downloads.mysql.com/docs/sakila-db.tar.gz> (linked from <https://dev.mysql.com/doc/index-other.html>), file `sakila-schema.sql`                                                           | New BSD (BSD 3-clause). The license text is in the header of `sakila-schema.sql`, under "Copyright (c) 2006, 2026, Oracle and/or its affiliates".                                                                                                                                                  |
+| `chinook.dbml`              |     11 |                 11 |      0 | Chinook v1.4.5: <https://github.com/lerocha/chinook-database>, file `ChinookDatabase/DataSources/Chinook_MySql.sql` (commit `c14389e`)                                                                                | MIT. `LICENSE.md` in the repo has the MIT text, "Copyright (c) 2008-2024 Luis Rocha", and the script header links to it. GitHub's API reports `NOASSERTION` only because the file has an extra title line.                                                                                         |
+| `northwind.dbml`            |     13 |                 13 |      3 | Northwind: <https://github.com/microsoft/sql-server-samples>, file `samples/databases/northwind-pubs/instnwnd.sql` (commit `2f85f37`)                                                                                 | MIT. The repo-wide `license.txt` reads "Microsoft SQL Server Sample Code, Copyright (c) Microsoft Corporation, MIT License". The script's own header still says "Copyright Microsoft, Inc. 1994 - 2000, All Rights Reserved" from the SQL Server 2000 era, and the folder has no separate license. |
+| `wide-world-importers.dbml` |     32 | 69 (68 `>`, 1 `-`) |      4 | WideWorldImporters OLTP: <https://github.com/microsoft/sql-server-samples>, files `samples/databases/wide-world-importers/wwi-ssdt/wwi-ssdt/{Application,Purchasing,Sales,Warehouse}/Tables/*.sql` (commit `fc28625`) | MIT, from the same repo-wide `license.txt`. The SSDT table files and the WWI README contain no license text of their own.                                                                                                                                                                          |
+| `adventure-works.dbml`      |     71 | 90 (84 `>`, 6 `-`) |      5 | AdventureWorks OLTP: <https://github.com/microsoft/sql-server-samples>, file `samples/databases/adventure-works/oltp-install-script/instawdb.sql` (commit `1346b94`)                                                  | MIT, from the same repo-wide `license.txt`. The script header says only "Copyright (C) Microsoft Corporation. All rights reserved." and has no license text of its own.                                                                                                                            |
 
-## Licenses of the derived fixtures
+## Licenses of the fixtures
 
-`forem.dbml` and `magento.dbml` are derived from AGPL-3.0 and OSL-3.0 sources and remain under those licenses: Forem under AGPL-3.0, Magento under OSL-3.0. Any license of this project does not apply to them. If the repository is ever published, ship the AGPL-3.0 and OSL-3.0 texts alongside them (for example in `fixtures/public/LICENSES/`) or leave these two fixtures out.
+Each fixture stays under the license of its source. The Apache License 2.0 of this project does not apply to them.
+
+The license texts and upstream copyright notices are in [`LICENSES/`](LICENSES/). The files are copied verbatim from the listed sources; only comment markers and trailing whitespace were removed.
+
+| Fixture                     | License      | License file                                                                                     | Text copied from                                                                                                  |
+| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `sakila.dbml`               | BSD 3-clause | [`LICENSES/sakila-BSD-3-Clause.txt`](LICENSES/sakila-BSD-3-Clause.txt)                           | Header of `sakila-schema.sql` in <https://downloads.mysql.com/docs/sakila-db.tar.gz>                              |
+| `chinook.dbml`              | MIT          | [`LICENSES/chinook-MIT.txt`](LICENSES/chinook-MIT.txt)                                           | <https://github.com/lerocha/chinook-database/blob/c14389e/LICENSE.md>                                             |
+| `northwind.dbml`            | MIT          | [`LICENSES/microsoft-sql-server-samples-MIT.txt`](LICENSES/microsoft-sql-server-samples-MIT.txt) | <https://github.com/microsoft/sql-server-samples/blob/2f85f37/license.txt> (identical at `fc28625` and `1346b94`) |
+| `wide-world-importers.dbml` | MIT          | [`LICENSES/microsoft-sql-server-samples-MIT.txt`](LICENSES/microsoft-sql-server-samples-MIT.txt) | <https://github.com/microsoft/sql-server-samples/blob/fc28625/license.txt>                                        |
+| `adventure-works.dbml`      | MIT          | [`LICENSES/microsoft-sql-server-samples-MIT.txt`](LICENSES/microsoft-sql-server-samples-MIT.txt) | <https://github.com/microsoft/sql-server-samples/blob/1346b94/license.txt>                                        |
 
 ## Common conventions
 
 - One `Ref:` line per foreign key, written as `child.fk > parent.pk`. A `-` (one-to-one) is used only where the FK column is also unique or the primary key.
 - Columns are marked `[pk]`, `[not null]` and `[unique]` as in the source. Composite primary keys use an inline `[pk]` on each member column instead of an `Indexes` block. `unique` appears only for single-column unique constraints.
 - Column types are copied from the source DDL and lowercased; enum and set literals keep their case. Types that contain spaces or quotes are double-quoted, for example `"smallint unsigned"`.
-- Table and column names keep the source spelling: snake_case for Sakila, Forem and Magento, PascalCase for the others.
+- Table and column names keep the source spelling: snake_case for Sakila (and the generated Forem and Magento), PascalCase for the others.
 
 ## Changes per fixture
 
@@ -91,7 +99,46 @@ Well-known sample database schemas and open-source application schemas converted
   - `WorkOrder.StockedQty`: `int`
 - Converter: `tools/fixtures/adventure-works.ts` (`bun run tools/fixtures/adventure-works.ts instawdb.sql > fixtures/public/adventure-works.dbml`).
 
-### forem.dbml
+## Forem and Magento (generated locally)
+
+`forem.dbml` (136 tables, 143 refs, ungrouped) and `magento.dbml` (255 tables, 328 refs, 26 groups) profile the layout at target sizes. Their sources are under AGPL-3.0 (Forem) and OSL-3.0 (Magento), so they are not distributed with this repository. Generate them locally into the gitignored `fixtures/private/` with the converters in `tools/fixtures/`; `bench` and `profile` find them there by name like any private fixture, and the tests do not need them. The converters read a local copy of the upstream source; they contain no upstream schema data.
+
+Forem (the platform behind dev.to): <https://github.com/forem/forem>, file `db/schema.rb`, commit `c92dfa9` (2026-12-11):
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/forem/forem /tmp/forem
+git -C /tmp/forem sparse-checkout set --no-cone /db/schema.rb
+git -C /tmp/forem checkout c92dfa9
+mkdir -p fixtures/private
+bun run tools/fixtures/rails-schema.ts /tmp/forem/db/schema.rb \
+  'Forem (the platform behind dev.to) application database (PostgreSQL, Rails), schema only.' \
+  'Source: https://github.com/forem/forem (db/schema.rb, commit c92dfa9)' \
+  'Derived from AGPL-3.0 source and remains under AGPL-3.0; the project license does not apply (see README.md).' \
+  'Converted to DBML: Rails column types kept; implicit primary keys written out; one Ref per add_foreign_key;' \
+  'single-column unique indexes marked [unique]; no TableGroups; indexes, defaults, checks and triggers omitted.' \
+  > fixtures/private/forem.dbml
+```
+
+Magento Open Source 2.4: <https://github.com/magento/magento2>, files `app/code/Magento/<Module>/etc/db_schema.xml`, branch `2.4-develop`, commit `cac887c` (2026-12-11):
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/magento/magento2 /tmp/magento2
+git -C /tmp/magento2 sparse-checkout set --no-cone '/app/code/Magento/*/etc/db_schema.xml'
+git -C /tmp/magento2 checkout cac887c
+mkdir -p fixtures/private
+bun run tools/fixtures/magento.ts /tmp/magento2 \
+  Store,Directory,Eav,Catalog,CatalogInventory,CatalogRule,ConfigurableProduct,Bundle,Downloadable,Swatches,Review,Customer,Quote,Sales,SalesRule,Tax,Weee,OfflineShipping,CheckoutAgreements,GiftMessage,Vault,Wishlist,ProductAlert,Newsletter,Cms,Reports \
+  'Magento Open Source 2.4 database (MySQL), schema only: the tables of 26 storefront and commerce modules.' \
+  'Source: https://github.com/magento/magento2 (app/code/Magento/<Module>/etc/db_schema.xml, 2.4-develop, commit cac887c)' \
+  'Copyright Adobe / Magento, Inc. Derived from OSL-3.0 source and remains under OSL-3.0; the project license does not apply (see README.md).' \
+  'Converted to DBML: one TableGroup per module that creates the table; columns and constraints that other' \
+  'selected modules add to a table are merged in; indexes, defaults and comments omitted.' \
+  > fixtures/private/magento.dbml
+```
+
+The header lines after the input arguments become `//` comments at the top of the file. The converters print table and ref counts to stderr: `tables 136, refs 143, one-to-one 6` for Forem and `tables 255, refs 328, one-to-one 5, dropped FKs to unselected modules 0` for Magento. The generated files keep the license of their source.
+
+### forem.dbml (generated)
 
 - Has no TableGroups on purpose: it is the large ungrouped fixture, so the ungrouped tables go through auto-clusters.
 - Column types are the Rails types from `schema.rb` (`string`, `text`, `bigint`, `datetime`, `jsonb`, `citext`, `vector(768)` and so on), not the PostgreSQL types. `limit:` and `precision:`/`scale:` become type arguments, and `array: true` columns get a quoted `[]` type, for example `"string[]"`.
@@ -102,9 +149,9 @@ Well-known sample database schemas and open-source application schemas converted
 - Rails has no unique constraints, so single-column `unique: true` indexes are marked `[unique]`. Partial unique indexes (`where:`) and multi-column ones are omitted.
 - One-to-one refs (`-`), where the FK column has a unique index: `profiles`, `users_settings`, `users_notification_settings` and `onboarding_checklists` to `users`, `article_activities` and `discussion_locks` to `articles`.
 - The source contains no composite FKs and no self-references.
-- Converter: `tools/fixtures/rails-schema.ts` (`bun run tools/fixtures/rails-schema.ts schema.rb <header lines...> > fixtures/public/forem.dbml`). It also converts Mastodon `db/schema.rb` v5.0.1 (123 tables, 165 refs), which was not used because it is below 130 tables.
+- Converter: `tools/fixtures/rails-schema.ts` (`bun run tools/fixtures/rails-schema.ts schema.rb <header lines...> > fixtures/private/forem.dbml`, full command above). It also converts Mastodon `db/schema.rb` v5.0.1 (123 tables, 165 refs), which was not used because it is below 130 tables.
 
-### magento.dbml
+### magento.dbml (generated)
 
 - A subset of 26 of the 66 modules that create tables (255 of 333 tables): the storefront catalog, customer, checkout, order and promotion modules plus content and reports. One TableGroup per module that creates the table: `store` (3), `directory` (5), `eav` (20), `catalog` (63), `catalog_inventory` (6), `catalog_rule` (9), `configurable_product` (3), `bundle` (12), `downloadable` (9), `swatches` (1), `review` (13), `customer` (19), `quote` (8), `sales` (37), `sales_rule` (11), `tax` (7), `weee` (1), `offline_shipping` (1), `checkout_agreements` (2), `gift_message` (1), `vault` (2), `wishlist` (3), `product_alert` (2), `newsletter` (6), `cms` (4), `reports` (7).
 - Left out: admin and infrastructure modules (`User`, `Authorization`, `Integration`, `Security`, `Indexer`, `Cron`, the message queue and async-operation modules, `MediaGallery`, `NewRelicReporting` and others), `Paypal`, URL rewrites, search, sitemap, themes and widgets. No selected table has an FK to a table of a left-out module, so no FKs were dropped for the subset.
@@ -115,4 +162,4 @@ Well-known sample database schemas and open-source application schemas converted
 - `store` has an in-degree of 79 from `store_id` columns. These are real scope FKs and are kept.
 - 55 tables have no FK: mostly indexer tables (`*_idx`, `*_tmp`, `*_replica`, `catalog_product_index_*`) and the sales grid tables. They are isolated nodes.
 - Self-references: `quote_item.parent_item_id`, `quote_address_item.parent_item_id` and `sales_payment_transaction.parent_id`.
-- Converter: `tools/fixtures/magento.ts` (`bun run tools/fixtures/magento.ts <magento2 checkout> <comma-separated modules> <header lines...> > fixtures/public/magento.dbml`, modules in the TableGroup order above).
+- Converter: `tools/fixtures/magento.ts` (`bun run tools/fixtures/magento.ts <magento2 checkout> <comma-separated modules> <header lines...> > fixtures/private/magento.dbml`, modules in the TableGroup order above; full command above).

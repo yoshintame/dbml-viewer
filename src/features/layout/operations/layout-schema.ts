@@ -22,7 +22,7 @@ import { measure, measureAsync } from '#src/shared/probe/index'
 
 import { createInlinePool } from './inline-pool'
 
-export interface SeedSummary {
+interface SeedSummary {
   seed: number
   score: number
 }
@@ -40,20 +40,20 @@ export interface OptimizerStats {
   finalRoute?: FinalRouteSummary | undefined
 }
 
-export interface RefineSummary {
+interface RefineSummary {
   passes: number
   evaluations: number
   ms: number
   gain: number
 }
 
-export interface FinalRouteSummary {
+interface FinalRouteSummary {
   ms: number
   searchScore: number
   finalScore: number
 }
 
-export interface OptimizeResult extends EvaluatedLayout {
+interface OptimizeResult extends EvaluatedLayout {
   clusters: Cluster[]
   displacementPenalty: number
   stats: OptimizerStats

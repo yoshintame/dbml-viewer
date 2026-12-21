@@ -105,5 +105,4 @@ export {
   type LayoutDeps,
   layoutSchema,
   type OptimizerStats,
-  type OptimizeResult,
 } from './operations/layout-schema'

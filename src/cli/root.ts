@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 
 import { createElkStartLayouts } from '#src/adapters/elk/index'
 import {
@@ -22,13 +21,13 @@ import {
   type ReviewPaths,
   type ServerControlDeps,
 } from '#src/features/review/index'
-import { packageVersion } from '#src/shared/package/index'
+import { packageName, packageVersion } from '#src/shared/package/index'
 
 import { runCommand } from './commands'
+import { getCliInvocation } from './invocation'
 
 const workerUrl = new URL('../worker/main.ts', import.meta.url)
 const serverEntry = new URL('../server/main.ts', import.meta.url)
-export const benchOutRoot = fileURLToPath(new URL('../../out', import.meta.url))
 
 export function runCli(argv: string[]) {
   const paths = getReviewPaths({ env: process.env, home: homedir() })
@@ -36,7 +35,13 @@ export function runCli(argv: string[]) {
   return runCommand({
     argv,
     loadDeps: loadLayoutDeps,
-    benchOutRoot,
+    invocation: getCliInvocation({
+      entryPath: process.argv[1] ?? '',
+      packageScript:
+        process.env['npm_package_name'] === packageName
+          ? process.env['npm_lifecycle_event']
+          : undefined,
+    }),
     layoutCacheDir: paths.layoutCacheDir,
     cwd: process.cwd(),
     review: {

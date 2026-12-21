@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { match } from 'ts-pattern'
@@ -25,6 +25,7 @@ import {
 } from '#src/features/profile/index'
 import { saveSvg } from '#src/features/render/index'
 import type { ProfileRuns } from '#src/ports'
+import { tryParseArgs } from '#src/shared/args/index'
 
 import type { RouterSpikes } from './spikes/router-spikes'
 
@@ -45,46 +46,31 @@ interface RunProfileCommandInput {
   argv: string[]
   loadDeps: () => Promise<ProfileCliDeps>
   openProfileRuns: (outDir: string) => ProfileRuns
+  fixturesRoot: string
+  defaultOutDir: string
+  cwd: string
 }
-
-const fixturesRoot = 'fixtures'
 
 export async function runProfileCommand({
   argv,
   loadDeps,
   openProfileRuns,
+  fixturesRoot,
+  defaultOutDir,
+  cwd,
 }: RunProfileCommandInput) {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    allowNegative: true,
-    options: {
-      scale: { type: 'string', default: '1' },
-      seeds: { type: 'string', default: '5' },
-      seed: { type: 'string', default: '1' },
-      inline: { type: 'boolean', default: false },
-      flat: { type: 'boolean', default: false },
-      'cpu-prof': { type: 'boolean', default: false },
-      out: { type: 'string', default: 'out/profile' },
-      help: { type: 'boolean', default: false },
-      base: { type: 'string' },
-      'skip-prev': { type: 'boolean', default: false },
-      repeat: { type: 'string', default: '20' },
-      'refine-passes': { type: 'string', default: '3' },
-      'final-nudge': {
-        type: 'boolean',
-        default: defaultOptimizerTuning.finalNudgeOnly,
-      },
-      'refine-prefilter': {
-        type: 'string',
-        default: String(defaultOptimizerTuning.refinePrefilter),
-      },
-    },
-  })
+  const parsed = tryParseArgs(() => parseProfileArgs(argv))
+  if (parsed.kind === 'invalid') {
+    console.error(`${parsed.message}\n\n${usage}`)
+    return 2
+  }
+  const { values, positionals } = parsed.args
   if (values.help) {
     console.log(usage)
     return 0
   }
+  const outDir =
+    values.out === undefined ? defaultOutDir : resolve(cwd, values.out)
   const [command, ...rest] = positionals
   const refinePasses = parseRefinePasses(values['refine-passes'])
   const refinePrefilter = parseRefinePasses(values['refine-prefilter'])
@@ -102,8 +88,8 @@ export async function runProfileCommand({
     tuning: { finalNudgeOnly: values['final-nudge'], refinePrefilter },
   }
   const tag = getRunTag(options)
-  const runs = openProfileRuns(values.out)
-  await mkdir(values.out, { recursive: true })
+  const runs = openProfileRuns(outDir)
+  await mkdir(outDir, { recursive: true })
 
   return match(command)
     .with('child', async () => {
@@ -114,7 +100,7 @@ export async function runProfileCommand({
         name,
         dbmlPath: fixture.dbmlPath,
         options,
-        layoutPath: join(values.out, `${name}.${tag}.layout.json`),
+        layoutPath: join(outDir, `${name}.${tag}.layout.json`),
       })
       await runs.writeProfile({ run: { name, tag }, profile })
       return 0
@@ -153,7 +139,7 @@ export async function runProfileCommand({
         schema,
         positions: await readDiagramPositions(deps, values.base),
       })
-      const scenePath = join(values.out, `scene.${name}.txt`)
+      const scenePath = join(outDir, `scene.${name}.txt`)
       await Bun.write(scenePath, routerSpikes.serializeRoutingScene(scene))
       const reportPath = await runs.writeReport({
         name: `scene.${name}`,
@@ -206,7 +192,7 @@ export async function runProfileCommand({
         report: renderHierarchicalEstimate(name, estimate),
       })
       await saveSvg(deps, {
-        path: join(values.out, `hierarchical.${name}.layout.svg`),
+        path: join(outDir, `hierarchical.${name}.layout.svg`),
         schema: estimate.schema,
         positions: estimate.positions,
         edges: estimate.edges,
@@ -239,4 +225,34 @@ export async function runProfileCommand({
         })
         .exhaustive()
     })
+}
+
+function parseProfileArgs(argv: string[]) {
+  return parseArgs({
+    args: argv,
+    allowPositionals: true,
+    allowNegative: true,
+    options: {
+      scale: { type: 'string', default: '1' },
+      seeds: { type: 'string', default: '5' },
+      seed: { type: 'string', default: '1' },
+      inline: { type: 'boolean', default: false },
+      flat: { type: 'boolean', default: false },
+      'cpu-prof': { type: 'boolean', default: false },
+      out: { type: 'string' },
+      help: { type: 'boolean', default: false },
+      base: { type: 'string' },
+      'skip-prev': { type: 'boolean', default: false },
+      repeat: { type: 'string', default: '20' },
+      'refine-passes': { type: 'string', default: '3' },
+      'final-nudge': {
+        type: 'boolean',
+        default: defaultOptimizerTuning.finalNudgeOnly,
+      },
+      'refine-prefilter': {
+        type: 'string',
+        default: String(defaultOptimizerTuning.refinePrefilter),
+      },
+    },
+  })
 }

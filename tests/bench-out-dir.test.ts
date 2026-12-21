@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { benchOutRoot } from '#src/cli/root'
+import { benchOutRoot } from '#src/bench-cli/root'
 import { benchMarkerFile, prepareBenchOutDir } from '#src/features/bench/index'
 
 async function withTempDir(run: (root: string) => Promise<void>) {
@@ -96,7 +96,7 @@ describe('bench output directory guard', () => {
     })
   })
 
-  test('the CLI root allows the out directory at the repository root', () => {
+  test('the bench root allows the out directory at the repository root', () => {
     expect(benchOutRoot).toBe(resolve(import.meta.dir, '..', 'out'))
   })
 

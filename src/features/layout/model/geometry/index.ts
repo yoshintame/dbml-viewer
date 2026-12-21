@@ -22,13 +22,7 @@ export {
   type Insets,
   noInsets,
 } from './groups'
-export {
-  getPort,
-  getTableHeight,
-  getTableRect,
-  getTableRects,
-  getTableWidth,
-} from './tables'
+export { getPort, getTableHeight, getTableRects, getTableWidth } from './tables'
 export {
   Axis,
   type AxisSegment,
