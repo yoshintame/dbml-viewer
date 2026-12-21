@@ -9,12 +9,27 @@ declare const self: Worker
 
 let hasCrashed = false
 
+const fakeProfile = {
+  loadMs: 0,
+  computeMs: 0,
+  measureMs: 0,
+  resultBytes: 0,
+  snapshot: {
+    spans: { 'fake.eval': { calls: 1, ms: 1, maxMs: 1 } },
+    counters: { 'fake.evaluated': 1 },
+  },
+}
+
 self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   const request = event.data
   const name =
     request.kind === 'evaluate-positions' ? request.job.schema.name : ''
   const answer = (response: Omit<WorkerResponse, 'id'>) => {
-    self.postMessage({ id: request.id, ...response } satisfies WorkerResponse)
+    self.postMessage({
+      id: request.id,
+      ...response,
+      profile: request.profile ? fakeProfile : undefined,
+    } satisfies WorkerResponse)
   }
   const report = { skippedPasses: request.skippedPasses, hasCrashed }
 
