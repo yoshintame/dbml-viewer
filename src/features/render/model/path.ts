@@ -66,15 +66,22 @@ interface GetHopCommandsInput {
 }
 
 function getHopCommands({ start, end, hops, hopRadius }: GetHopCommandsInput) {
-  const isForward = end.x >= start.x
+  const isVertical = start.x === end.x
+  const [from, to] = isVertical ? [start.y, end.y] : [start.x, end.x]
+  const isForward = to >= from
   const ordered = isForward ? hops : hops.toReversed()
+  const getPoint = (along: number) =>
+    isVertical ? { x: start.x, y: along } : { x: along, y: start.y }
   return ordered.flatMap(({ low, high }) => {
-    const from = isForward ? low - hopRadius : high + hopRadius
-    const to = isForward ? high + hopRadius : low - hopRadius
-    const radiusX = (high - low) / 2 + hopRadius
+    const hopStart = isForward ? low - hopRadius : high + hopRadius
+    const hopEnd = isForward ? high + hopRadius : low - hopRadius
+    const radiusAlong = (high - low) / 2 + hopRadius
+    const [radiusX, radiusY] = isVertical
+      ? [hopRadius, radiusAlong]
+      : [radiusAlong, hopRadius]
     return [
-      `L ${formatPoint({ x: from, y: start.y })}`,
-      `A ${formatNumber(radiusX)} ${formatNumber(hopRadius)} 0 0 ${isForward ? 1 : 0} ${formatPoint({ x: to, y: start.y })}`,
+      `L ${formatPoint(getPoint(hopStart))}`,
+      `A ${formatNumber(radiusX)} ${formatNumber(radiusY)} 0 0 ${isForward ? 1 : 0} ${formatPoint(getPoint(hopEnd))}`,
     ]
   })
 }

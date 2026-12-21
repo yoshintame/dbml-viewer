@@ -230,7 +230,7 @@ describe('bridges at edge crossings', () => {
   }
 
   function bridgesOf(edges: RoutedEdge[]) {
-    return getBridges({ schema, edges, hopRadius, clearance })
+    return getBridges({ schema, edges, hopRadius, clearance, bendRadius: 9 })
   }
 
   test('the horizontal segment hops over the vertical one at the crossing', () => {
@@ -269,7 +269,7 @@ describe('bridges at edge crossings', () => {
     ])
   })
 
-  test('no hop near a bend, at a segment end or at a T-junction', () => {
+  test('no hop at a T-junction or where either line is already bending', () => {
     const bent = {
       refId: 'r1',
       points: [
@@ -278,11 +278,11 @@ describe('bridges at edge crossings', () => {
         { x: 200, y: 300 },
       ],
     }
-    const nearBend = verticalAt(190)
-    const nearVerticalEnd = {
+    const inBend = verticalAt(195)
+    const inVerticalBend = {
       refId: 'r2',
       points: [
-        { x: 100, y: 90 },
+        { x: 100, y: 95 },
         { x: 100, y: 300 },
       ],
     }
@@ -294,8 +294,108 @@ describe('bridges at edge crossings', () => {
       ],
     }
 
-    for (const other of [nearBend, nearVerticalEnd, tJunction])
-      expect(bridgesOf([bent, other])[0]).toStrictEqual(new Map())
+    for (const other of [inBend, inVerticalBend, tJunction])
+      expect(bridgesOf([bent, other])).toStrictEqual([new Map(), new Map()])
+  })
+
+  test('a crossing too close to a bend of the horizontal hops on the vertical instead', () => {
+    const bent = {
+      refId: 'r1',
+      points: [
+        { x: 0, y: 100 },
+        { x: 200, y: 100 },
+        { x: 200, y: 300 },
+      ],
+    }
+    const nearVerticalEnd = {
+      refId: 'r2',
+      points: [
+        { x: 100, y: 90 },
+        { x: 100, y: 300 },
+      ],
+    }
+    const [hops, verticalHops] = bridgesOf([bent, verticalAt(190)])
+
+    expect(hops).toStrictEqual(new Map())
+    expect(verticalHops).toStrictEqual(
+      new Map([[0, [{ low: 100, high: 100 }]]]),
+    )
+    expect(
+      getRoundedPath({
+        points: verticalAt(190).points,
+        radius: 9,
+        hopsBySegment: verticalHops ?? new Map(),
+        hopRadius,
+      }),
+    ).toBe('M 190 0 L 190 95 A 5 5 0 0 1 190 105 L 190 200')
+    expect(bridgesOf([bent, nearVerticalEnd])[0]).toStrictEqual(
+      new Map([[0, [{ low: 100, high: 100 }]]]),
+    )
+  })
+
+  describe('a bundle crossing a vertical', () => {
+    const bundleSchema = makeSchema({
+      tables: ['a', 'b', 'c', 'd', 'e'].map((id) => makeTable(id)),
+      refs: [
+        makeRef({ id: 'r1', from: 'a', to: 'b' }),
+        makeRef({ id: 'r2', from: 'c', to: 'd' }),
+        makeRef({ id: 'r4', from: 'a', to: 'e' }),
+      ],
+    })
+
+    function getBundleBridges(turnAfter: number, vertical = verticalAt(100)) {
+      const branch = {
+        refId: 'r4',
+        points: [
+          { x: 0, y: 100 },
+          { x: 100 + turnAfter, y: 100 },
+          { x: 100 + turnAfter, y: 300 },
+        ],
+      }
+      return getBridges({
+        schema: bundleSchema,
+        edges: [horizontal, branch, vertical],
+        hopRadius,
+        clearance,
+        bendRadius: 9,
+      })
+    }
+
+    const hopAt100 = new Map([[0, [{ low: 100, high: 100 }]]])
+
+    test('hops on the vertical when a member turns too close for a hop', () => {
+      for (const turnAfter of [5, 9, 13])
+        expect(getBundleBridges(turnAfter)).toStrictEqual([
+          new Map(),
+          new Map(),
+          hopAt100,
+        ])
+    })
+
+    test('every member hops at the same point when the hop fits before their bends', () => {
+      for (const turnAfter of [14, 18])
+        expect(getBundleBridges(turnAfter)).toStrictEqual([
+          hopAt100,
+          hopAt100,
+          new Map(),
+        ])
+    })
+
+    test('never hops on both lines of one crossing', () => {
+      const shortVertical = {
+        refId: 'r2',
+        points: [
+          { x: 100, y: 90 },
+          { x: 100, y: 300 },
+        ],
+      }
+
+      expect(getBundleBridges(12, shortVertical)).toStrictEqual([
+        hopAt100,
+        new Map(),
+        new Map(),
+      ])
+    })
   })
 
   test('crossings closer than three hop radii merge into one wider hop', () => {

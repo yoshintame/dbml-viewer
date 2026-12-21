@@ -9,6 +9,7 @@ import {
   type Point,
   type Positions,
   type Rect,
+  reorderChannels,
   type RoutedEdge,
   routeManhattan,
   routingConfig,
@@ -85,52 +86,64 @@ function routeWithLibavoid({
   positions,
   nudgedFallback,
 }: RouteWithLibavoidOptionsInput): RoutedEdge[] {
-  const { avoid } = guard
   return measure('libavoid.layout', () => {
-    const bundled = measure('libavoid.bundled-pass', () =>
-      runGuardedPass({
-        guard,
-        pass: RoutingPass.Bundled,
-        schema,
-        positions,
-        run: () =>
-          routeWithBuffers({
-            avoid,
-            schema,
-            positions,
-            bundleCommonPorts: true,
-          }),
-        fallback: () => routeManhattan({ schema, positions }),
-      }),
+    const edges = routeWithPasses({ guard, schema, positions, nudgedFallback })
+    return measure('libavoid.reorder-channels', () =>
+      reorderChannels({ schema, positions, edges }),
     )
-    if (!nudgedFallback) return bundled
-    const bundledShared = measure('libavoid.shared-check', () =>
-      countSharedSegments({ schema, edges: bundled }),
-    )
-    if (bundledShared === 0) return bundled
-
-    const nudged = measure('libavoid.nudged-pass', () =>
-      runGuardedPass({
-        guard,
-        pass: RoutingPass.Nudged,
-        schema,
-        positions,
-        run: () =>
-          routeWithBuffers({
-            avoid,
-            schema,
-            positions,
-            bundleCommonPorts: false,
-          }),
-        fallback: () => bundled,
-      }),
-    )
-    return measure('libavoid.shared-check', () =>
-      countSharedSegments({ schema, edges: nudged }),
-    ) < bundledShared
-      ? nudged
-      : bundled
   })
+}
+
+function routeWithPasses({
+  guard,
+  schema,
+  positions,
+  nudgedFallback,
+}: RouteWithLibavoidOptionsInput): RoutedEdge[] {
+  const { avoid } = guard
+  const bundled = measure('libavoid.bundled-pass', () =>
+    runGuardedPass({
+      guard,
+      pass: RoutingPass.Bundled,
+      schema,
+      positions,
+      run: () =>
+        routeWithBuffers({
+          avoid,
+          schema,
+          positions,
+          bundleCommonPorts: true,
+        }),
+      fallback: () => routeManhattan({ schema, positions }),
+    }),
+  )
+  if (!nudgedFallback) return bundled
+  const bundledShared = measure('libavoid.shared-check', () =>
+    countSharedSegments({ schema, edges: bundled }),
+  )
+  if (bundledShared === 0) return bundled
+
+  const nudged = measure('libavoid.nudged-pass', () =>
+    runGuardedPass({
+      guard,
+      pass: RoutingPass.Nudged,
+      schema,
+      positions,
+      run: () =>
+        routeWithBuffers({
+          avoid,
+          schema,
+          positions,
+          bundleCommonPorts: false,
+        }),
+      fallback: () => bundled,
+    }),
+  )
+  return measure('libavoid.shared-check', () =>
+    countSharedSegments({ schema, edges: nudged }),
+  ) < bundledShared
+    ? nudged
+    : bundled
 }
 
 interface RunGuardedPassInput {

@@ -77,9 +77,11 @@ export {
 } from './model/saved/index'
 export {
   countSharedSegments,
+  getCommonPrefix,
   getPortsByEdge,
   getRouteLayout,
   haveCommonPort,
+  reorderChannels,
   type RoutedEdge,
   routeManhattan,
   routingConfig,

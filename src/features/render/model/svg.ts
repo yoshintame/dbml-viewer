@@ -106,6 +106,7 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
     edges,
     hopRadius: style.hopRadius,
     clearance: style.edgeCornerRadius + 2 * style.hopRadius,
+    bendRadius: style.edgeCornerRadius,
   })
   const edgesSvg = edges.flatMap((edge, index) => {
     const ref = cardinalityByRef.get(edge.refId)

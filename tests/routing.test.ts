@@ -59,6 +59,6 @@ describe('libavoid routing', () => {
     })
 
     expect(metrics.hard.sharedSegments).toBe(1)
-    expect(metrics.soft.crossings).toBe(124)
+    expect(metrics.soft.crossings).toBe(110)
   }, 30_000)
 })

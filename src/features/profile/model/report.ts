@@ -112,6 +112,11 @@ const phaseRows: PhaseRow[] = [
     span: 'libavoid.shared-check',
     kind: RowKind.Cpu,
   },
+  {
+    label: '  channel reordering',
+    span: 'libavoid.reorder-channels',
+    kind: RowKind.Cpu,
+  },
   { label: 'metrics: geometry', span: 'metrics.geometry', kind: RowKind.Cpu },
   {
     label: 'metrics: table overlaps',

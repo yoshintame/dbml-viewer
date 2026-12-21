@@ -10,4 +10,6 @@ export {
 } from './model'
 export { countSharedSegments } from './overlaps'
 export { getPortsByEdge, haveCommonPort } from './ports'
+export { getCommonPrefix } from './prefix'
 export { simplifyPolyline } from './polyline'
+export { reorderChannels } from './reorder'

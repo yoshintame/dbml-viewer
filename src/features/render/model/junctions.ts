@@ -1,4 +1,5 @@
 import {
+  getCommonPrefix,
   getPortsByEdge,
   getSegmentLength,
   type Point,
@@ -53,47 +54,25 @@ interface GetSplitPointInput {
 
 function getSplitPoint({ first, second, cornerRadius }: GetSplitPointInput) {
   const start = first[0]
-  const otherStart = second[0]
-  if (start === undefined || otherStart === undefined) return undefined
-  if (getSegmentLength({ a: start, b: otherStart }) >= tolerance)
-    return undefined
+  const prefix = getCommonPrefix({ first, second })
+  if (start === undefined || prefix?.isSplit !== true) return undefined
 
-  const cursors = [
-    { path: first, next: 1 },
-    { path: second, next: 1 },
-  ]
-  let at = start
-  let travelled: Point = { x: 0, y: 0 }
-  for (;;) {
-    const targets = cursors.map(({ path, next }) => path[next])
-    const [target, otherTarget] = targets
-    if (target === undefined || otherTarget === undefined) return undefined
-    const direction = getDirection(at, target)
-    if (!isSameDirection(direction, getDirection(at, otherTarget))) break
-    const step = Math.min(
-      getSegmentLength({ a: at, b: target }),
-      getSegmentLength({ a: at, b: otherTarget }),
-    )
-    at = { x: at.x + direction.x * step, y: at.y + direction.y * step }
-    if (step >= tolerance) travelled = direction
-    for (const cursor of cursors) {
-      const reached = cursor.path[cursor.next]
-      if (
-        reached !== undefined
-          ? getSegmentLength({ a: at, b: reached }) < tolerance
-          : false
-      )
-        cursor.next += 1
-    }
-  }
-
-  if (getSegmentLength({ a: start, b: at }) < tolerance) return undefined
+  const { end, direction, reachedIndexes } = prefix
+  if (getSegmentLength({ a: start, b: end }) < tolerance) return undefined
   const pullBack = Math.max(
-    ...cursors.map(({ path, next }) =>
-      getCornerRadiusAt({ path, index: next - 1, at, cornerRadius }),
+    ...[first, second].map((path, index) =>
+      getCornerRadiusAt({
+        path,
+        index: reachedIndexes[index] ?? 0,
+        at: end,
+        cornerRadius,
+      }),
     ),
   )
-  return { x: at.x - travelled.x * pullBack, y: at.y - travelled.y * pullBack }
+  return {
+    x: end.x - direction.x * pullBack,
+    y: end.y - direction.y * pullBack,
+  }
 }
 
 interface GetCornerRadiusAtInput {
@@ -120,15 +99,4 @@ function getCornerRadiusAt({
     getSegmentLength({ a: previous, b: corner }) / 2,
     getSegmentLength({ a: corner, b: next }) / 2,
   )
-}
-
-function getDirection(from: Point, to: Point): Point {
-  const length = getSegmentLength({ a: from, b: to })
-  return length < tolerance
-    ? { x: 0, y: 0 }
-    : { x: (to.x - from.x) / length, y: (to.y - from.y) / length }
-}
-
-function isSameDirection(first: Point, second: Point) {
-  return getSegmentLength({ a: first, b: second }) < 1e-6
 }
