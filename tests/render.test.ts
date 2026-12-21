@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
-import { getRouteLayout, type RoutedEdge } from '#src/features/layout/index'
+import {
+  getRouteLayout,
+  getTableWidth,
+  type RoutedEdge,
+  tableGeometry,
+} from '#src/features/layout/index'
 import {
   getRoundedPath,
   renderSchemaPage,
@@ -14,9 +19,15 @@ import {
   escapeXmlText,
 } from '#src/features/render/model/escape'
 import { getJunctions } from '#src/features/render/model/junctions'
+import {
+  estimateTextWidth,
+  fitRowText,
+  textLayout,
+} from '#src/features/render/model/text-fit'
 import { parseDbml } from '#src/features/schema/index'
 
 import {
+  makeField,
   makeRef,
   makeSchema,
   makeTable,
@@ -163,6 +174,120 @@ describe('tooltip data in the SVG', () => {
     expect(svg).not.toContain('<script')
     expect(svg).not.toContain(']]>')
     expect(svg).not.toContain('<b>')
+  })
+})
+
+async function renderSakila() {
+  const schema = parseDbml({
+    name: 'sakila',
+    source: await Bun.file('fixtures/public/sakila.dbml').text(),
+  })
+  return {
+    schema,
+    svg: renderSvg({ schema, positions: sakilaLayout, edges: [] }),
+  }
+}
+
+function getTextNodes(svg: string, group: string) {
+  const start = svg.indexOf(group)
+  const end = svg.indexOf('</g>', start)
+  return [
+    ...svg.slice(start, end).matchAll(/<text [^>]*>([^<]*)<\/text>/g),
+  ].map(([, text]) => text)
+}
+
+describe('text fitting in table rows and headers', () => {
+  test('the long set type of film.special_features is cut to fit beside the name', async () => {
+    const { schema, svg } = await renderSakila()
+    const field = schema.tables
+      .find(({ id }) => id === 'film')
+      ?.fields.find(({ name }) => name === 'special_features')
+    const width = getTableWidth(
+      schema.tables.find(({ id }) => id === 'film') ?? makeTable('film'),
+    )
+    const fitted = fitRowText({
+      name: field?.name ?? '',
+      type: field?.type ?? '',
+      width,
+    })
+    const nameEnd =
+      textLayout.tableInset +
+      estimateTextWidth({
+        text: fitted.name,
+        charWidth: tableGeometry.nameCharWidth,
+      })
+    const typeStart =
+      width -
+      textLayout.tableInset -
+      estimateTextWidth({
+        text: fitted.type,
+        charWidth: tableGeometry.typeCharWidth,
+      })
+
+    expect(width).toBe(tableGeometry.maxWidth)
+    expect(fitted.name).toBe('special_features')
+    expect(fitted.type.endsWith('…')).toBe(true)
+    expect(field?.type.startsWith(fitted.type.slice(0, -1))).toBe(true)
+    expect(nameEnd + textLayout.rowGap).toBeLessThanOrEqual(typeStart)
+    expect(
+      getTextNodes(svg, 'data-table="film" data-name="special_features"'),
+    ).toEqual(['special_features', escapeXmlText(fitted.type)])
+    expect(svg).toContain(
+      `data-name="special_features" data-type="${escapeXmlAttribute(field?.type ?? '')}"`,
+    )
+    expect(svg).toContain(
+      `<title>special_features: ${escapeXmlText(field?.type ?? '')}</title>`,
+    )
+  })
+
+  test('a header name longer than the widest table is cut with an ellipsis', () => {
+    const name = 'a_table_name_that_is_far_too_long_for_the_widest_table'
+    const schema = makeSchema({ tables: [{ ...makeTable('long'), name }] })
+    const svg = renderSvg({
+      schema,
+      positions: positionsOf({ long: { x: 0, y: 0 } }),
+      edges: [],
+    })
+    const [header = ''] = getTextNodes(svg, 'class="table-header"')
+
+    expect(header.endsWith('…')).toBe(true)
+    expect(name.startsWith(header.slice(0, -1))).toBe(true)
+    expect(
+      estimateTextWidth({
+        text: header,
+        charWidth: tableGeometry.headerCharWidth,
+      }),
+    ).toBeLessThanOrEqual(tableGeometry.maxWidth - 2 * textLayout.tableInset)
+    expect(svg).toContain(`data-name="${name}">\n<title>${name}</title>`)
+  })
+
+  test('a row that fits keeps its name and type untouched', async () => {
+    const { svg } = await renderSakila()
+    const schema = makeSchema({
+      tables: [
+        {
+          ...makeTable('short'),
+          fields: [makeField({ name: 'film_id', type: 'smallint' })],
+        },
+      ],
+    })
+
+    expect(
+      fitRowText({ name: 'film_id', type: 'smallint', width: 200 }),
+    ).toEqual({ name: 'film_id', type: 'smallint' })
+    expect(
+      getTextNodes(
+        renderSvg({
+          schema,
+          positions: positionsOf({ short: { x: 0, y: 0 } }),
+          edges: [],
+        }),
+        'data-name="film_id"',
+      ),
+    ).toEqual(['film_id', 'smallint'])
+    expect(
+      getTextNodes(svg, 'data-table="film" data-name="description"'),
+    ).toEqual(['description', 'text'])
   })
 })
 

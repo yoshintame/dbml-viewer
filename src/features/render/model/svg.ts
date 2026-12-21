@@ -30,6 +30,7 @@ import { escapeXmlAttribute, escapeXmlText } from './escape'
 import { formatNumber } from './format'
 import { getJunctions } from './junctions'
 import { getRoundedPath } from './path'
+import { fitLabelText, fitRowText, textLayout } from './text-fit'
 
 const style = {
   margin: 48,
@@ -175,7 +176,13 @@ function renderGroup({ group, box, color }: RenderGroupInput) {
     },
     content: [
       `<path d="M ${formatNumber(box.x)} ${formatNumber(box.y + tableGeometry.groupHeaderHeight - 8)} v -${tableGeometry.groupHeaderHeight - 14} a 6 6 0 0 1 6 -6 h ${formatNumber(box.width - 12)} a 6 6 0 0 1 6 6 v ${tableGeometry.groupHeaderHeight - 14} z" fill="#000" fill-opacity="0.07"/>`,
-      `<text x="${formatNumber(box.x + 12)}" y="${formatNumber(box.y + 19)}" font-size="13" font-weight="600" fill="#33475b">${escapeXmlText(group.name)}</text>`,
+      `<text x="${formatNumber(box.x + textLayout.groupInset)}" y="${formatNumber(box.y + 19)}" font-size="13" font-weight="600" fill="#33475b">${escapeXmlText(
+        fitLabelText({
+          text: group.name,
+          maxWidth: box.width - 2 * textLayout.groupInset,
+          charWidth: tableGeometry.headerCharWidth,
+        }),
+      )}</text>`,
       ...(group.note === undefined
         ? []
         : [
@@ -202,10 +209,19 @@ interface RenderClusterInput {
 }
 
 function renderCluster({ name, box }: RenderClusterInput) {
+  const label = `auto: ${name}`
+  const fittedLabel = fitLabelText({
+    text: label,
+    maxWidth: box.width - 2 * textLayout.clusterInset,
+    charWidth: tableGeometry.nameCharWidth,
+  })
   return [
     `<g class="cluster">`,
+    ...(fittedLabel === label
+      ? []
+      : [`<title>${escapeXmlText(label)}</title>`]),
     `<rect x="${formatNumber(box.x)}" y="${formatNumber(box.y)}" width="${formatNumber(box.width)}" height="${formatNumber(box.height)}" rx="8" fill="#ffffff" fill-opacity="0.35" stroke="${style.clusterStrokeColor}" stroke-width="1" stroke-dasharray="6 4"/>`,
-    `<text x="${formatNumber(box.x + 10)}" y="${formatNumber(box.y + 16)}" font-size="11" font-style="italic" fill="${style.clusterTextColor}">${escapeXmlText(`auto: ${name}`)}</text>`,
+    `<text x="${formatNumber(box.x + textLayout.clusterInset)}" y="${formatNumber(box.y + 16)}" font-size="11" font-style="italic" fill="${style.clusterTextColor}">${escapeXmlText(fittedLabel)}</text>`,
     '</g>',
   ].join('\n')
 }
@@ -233,7 +249,13 @@ function renderTable({
     },
     content: [
       `<path d="M ${formatNumber(rect.x)} ${formatNumber(rect.y + tableGeometry.headerHeight)} v -${tableGeometry.headerHeight - 4} a 4 4 0 0 1 4 -4 h ${formatNumber(rect.width - 8)} a 4 4 0 0 1 4 4 v ${tableGeometry.headerHeight - 4} z" fill="${escapeXmlAttribute(headerColor)}"/>`,
-      `<text x="${formatNumber(rect.x + 10)}" y="${formatNumber(rect.y + 21)}" font-size="13" font-weight="600" fill="#ffffff">${escapeXmlText(table.name)}</text>`,
+      `<text x="${formatNumber(rect.x + textLayout.tableInset)}" y="${formatNumber(rect.y + 21)}" font-size="13" font-weight="600" fill="#ffffff">${escapeXmlText(
+        fitLabelText({
+          text: table.name,
+          maxWidth: rect.width - 2 * textLayout.tableInset,
+          charWidth: tableGeometry.headerCharWidth,
+        }),
+      )}</text>`,
       ...(table.note === undefined
         ? []
         : [
@@ -257,6 +279,11 @@ function renderTable({
           getFieldKey({ tableId: table.id, fieldIndex: index }),
         ) ?? [],
     })
+    const fitted = fitRowText({
+      name: field.name,
+      type: field.type,
+      width: rect.width,
+    })
     const separator =
       index === 0
         ? ''
@@ -275,8 +302,8 @@ function renderTable({
         `<rect class="row" x="${formatNumber(rect.x)}" y="${formatNumber(top)}" width="${formatNumber(rect.width)}" height="${tableGeometry.rowHeight}" fill="#ffffff" fill-opacity="0"/>`,
         [
           separator,
-          `<text x="${formatNumber(rect.x + 10)}" y="${formatNumber(baseline)}" font-size="12" fill="#1f2933"${field.isPrimaryKey ? ' font-weight="700"' : ''}>${escapeXmlText(field.name)}</text>`,
-          `<text x="${formatNumber(rect.x + rect.width - 10)}" y="${formatNumber(baseline)}" font-size="11" fill="#6b7785" text-anchor="end" font-family="${style.monoFamily}">${escapeXmlText(field.type)}</text>`,
+          `<text x="${formatNumber(rect.x + textLayout.tableInset)}" y="${formatNumber(baseline)}" font-size="12" fill="#1f2933"${field.isPrimaryKey ? ' font-weight="700"' : ''}>${escapeXmlText(fitted.name)}</text>`,
+          `<text x="${formatNumber(rect.x + rect.width - textLayout.tableInset)}" y="${formatNumber(baseline)}" font-size="11" fill="#6b7785" text-anchor="end" font-family="${style.monoFamily}">${escapeXmlText(fitted.type)}</text>`,
         ].join(''),
         ...(field.note === undefined
           ? []

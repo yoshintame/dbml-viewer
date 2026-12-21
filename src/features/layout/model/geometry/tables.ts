@@ -22,7 +22,8 @@ function estimateTableWidth(table: Table) {
   const rowWidths = table.fields.map(
     (field) =>
       tableGeometry.rowBaseWidth +
-      tableGeometry.rowCharWidth * (field.name.length + field.type.length),
+      tableGeometry.nameCharWidth * field.name.length +
+      tableGeometry.typeCharWidth * field.type.length,
   )
   const headerWidth =
     tableGeometry.headerBaseWidth +
