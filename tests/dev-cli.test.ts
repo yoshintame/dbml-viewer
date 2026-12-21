@@ -83,6 +83,34 @@ describe('development CLIs run from another working directory', () => {
     }
   }, 60_000)
 
+  test('bench rejects an unknown --only fixture with exit 2 before it wipes the out directory', async () => {
+    const errors = spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const outRoot = join(root, 'out-unknown')
+      const stale = join(outRoot, 'stale.html')
+      await Bun.write(stale, '')
+      expect(
+        await runBenchCommand({
+          argv: ['--only', 'chinook,forem-missing'],
+          loadDeps: async () => ({
+            ...(await loadTestDeps()),
+            store: createFsDiagramStore(),
+          }),
+          fixturesRoot: join(checkout, 'fixtures'),
+          outRoot,
+          cwd: elsewhere,
+        }),
+      ).toBe(2)
+      expect(existsSync(stale)).toBe(true)
+      const message = String(errors.mock.calls[0]?.[0])
+      expect(message).toContain('forem-missing')
+      expect(message).toContain('chinook')
+      expect(message).toContain('sakila')
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
   test('bench rejects an unknown flag with the usage and exit 2', () => {
     const bench = runEntry('src/bench-cli/main.ts', ['--nope'])
 

@@ -43,7 +43,7 @@ export async function runBenchCommand({
     return 2
   }
   const outDir = values.out === undefined ? outRoot : resolve(cwd, values.out)
-  await runBench(await loadDeps(), {
+  const outcome = await runBench(await loadDeps(), {
     fixturesRoot,
     outDir,
     allowedOutRoot: outRoot,
@@ -55,6 +55,12 @@ export async function runBenchCommand({
     iterationScale: Number(values.scale),
     refinePasses,
   })
+  if (outcome.kind === 'unknown-fixtures') {
+    console.error(
+      `Unknown fixture ${outcome.unknown.join(', ')} in --only. Available: ${outcome.available.join(', ')}`,
+    )
+    return 2
+  }
   console.log({
     written: ['index.html', 'metrics.html', 'metrics.md', 'keys.md']
       .map((file) => join(outDir, file))

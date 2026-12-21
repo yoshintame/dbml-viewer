@@ -36,8 +36,24 @@ export interface RunBenchInput {
   refinePasses?: number | undefined
 }
 
-export async function runBench(deps: LayoutDeps, input: RunBenchInput) {
-  const fixtures = (await findFixtures(input.fixturesRoot)).filter((fixture) =>
+export type RunBenchOutcome =
+  | { kind: 'done'; schemaResults: SchemaResult[] }
+  | { kind: 'unknown-fixtures'; unknown: string[]; available: string[] }
+
+export async function runBench(
+  deps: LayoutDeps,
+  input: RunBenchInput,
+): Promise<RunBenchOutcome> {
+  const available = await findFixtures(input.fixturesRoot)
+  const names = new Set(available.map((fixture) => fixture.name))
+  const unknown = (input.only ?? []).filter((name) => !names.has(name))
+  if (unknown.length > 0)
+    return {
+      kind: 'unknown-fixtures',
+      unknown,
+      available: available.map((fixture) => fixture.name),
+    }
+  const fixtures = available.filter((fixture) =>
     input.only === undefined ? true : input.only.includes(fixture.name),
   )
   await prepareBenchOutDir({
@@ -59,7 +75,7 @@ export async function runBench(deps: LayoutDeps, input: RunBenchInput) {
   })
   await writeKeys({ outDir: input.outDir, schemaResults })
   await writeIndex({ outDir: input.outDir, schemaResults })
-  return schemaResults
+  return { kind: 'done', schemaResults }
 }
 
 interface RunFixtureInput extends RunBenchInput {
