@@ -2,7 +2,6 @@ export { routeManhattan } from './manhattan'
 export {
   defaultRouteOptions,
   edgeDrawing,
-  getRouteLayout,
   type RouteEdges,
   type RouteLayout,
   type RouteOptions,
@@ -15,4 +14,5 @@ export { getCommonPrefix } from './prefix'
 export { getJunctions } from './junctions'
 export { simplifyPolyline } from './polyline'
 export { reorderChannels } from './reorder'
+export { getRouteLayout } from './route-layout'
 export { getMarkConflicts, MarkConflictKind, spaceEdgeMarks } from './spacing'

@@ -10,7 +10,7 @@ import {
 import type { Schema } from '#src/features/schema/index'
 
 import { getSplits, type Split } from './junctions'
-import { edgeDrawing, markSpacing, type RoutedEdge } from './model'
+import { edgeDrawing, minMarkDistance, type RoutedEdge } from './model'
 import { getPortsByEdge, haveCommonPort } from './ports'
 import {
   Axis,
@@ -35,7 +35,7 @@ const offsetStep = 2
 const maxOffset = 24
 const triedOffsetsPerSide = 3
 const regionReach =
-  Math.max(...Object.values(markSpacing)) + edgeDrawing.cornerRadius
+  Math.max(...Object.values(minMarkDistance)) + edgeDrawing.cornerRadius
 const hopClearance = edgeDrawing.cornerRadius + 2 * edgeDrawing.hopRadius
 
 export enum MarkConflictKind {
@@ -198,15 +198,17 @@ function getConflicts({ dots, crossings, markers }: EdgeMarks) {
 }
 
 function isJunctionNearMarker(dot: Point, marker: Segment) {
-  return getDistanceToSegment(dot, marker) < markSpacing.junctionToMarker
+  return getDistanceToSegment(dot, marker) < minMarkDistance.junctionToMarker
 }
 
 function isJunctionNearCrossing(dot: Point, crossing: Point) {
-  return getDistance(dot, crossing) < markSpacing.junctionToCrossing
+  return getDistance(dot, crossing) < minMarkDistance.junctionToCrossing
 }
 
 function isCrossingNearMarker(crossing: Point, marker: Segment) {
-  return getDistanceToSegment(crossing, marker) < markSpacing.crossingToMarker
+  return (
+    getDistanceToSegment(crossing, marker) < minMarkDistance.crossingToMarker
+  )
 }
 
 function getConflictKey({ kind, dot, crossing, marker }: Conflict) {

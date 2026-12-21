@@ -93,7 +93,7 @@ export async function layoutSchema(
   const tuning = { ...defaultOptimizerTuning, ...tuningOverrides }
   const routeOptions = {
     nudgedFallback: !tuning.finalNudgeOnly,
-    markSpacing: !tuning.finalNudgeOnly,
+    spaceMarks: !tuning.finalNudgeOnly,
   }
   const schema = autoClusters
     ? {

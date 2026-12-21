@@ -86,12 +86,10 @@ export {
   getPortsByEdge,
   getRouteLayout,
   haveCommonPort,
-  reorderChannels,
   type RoutedEdge,
   routeManhattan,
   routingConfig,
   simplifyPolyline,
-  spaceEdgeMarks,
 } from './model/routing/index'
 export { createInlinePool } from './operations/inline-pool'
 export { insertPinned } from './operations/insert-pinned'

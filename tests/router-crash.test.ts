@@ -50,45 +50,25 @@ describe('libavoid crash guard', () => {
     const manhattan = routeManhattan({ schema, positions })
 
     expect(
-      router.routeEdges({
-        schema,
-        positions,
-        nudgedFallback: true,
-        markSpacing: true,
-      }),
+      router.routeEdges({ schema, positions, nudgedFallback: true }),
     ).toStrictEqual(manhattan)
     expect(router.getCrashedPasses()).toHaveLength(1)
     expect(
-      router.routeEdges({
-        schema,
-        positions,
-        nudgedFallback: true,
-        markSpacing: true,
-      }),
+      router.routeEdges({ schema, positions, nudgedFallback: true }),
     ).toStrictEqual(manhattan)
     expect(calls.transactions).toBe(1)
   })
 
   test('a pass that crashed before is skipped on a fresh instance', () => {
     const crashed = createLibavoidRouter(createCrashingAvoid().avoid)
-    crashed.routeEdges({
-      schema,
-      positions,
-      nudgedFallback: false,
-      markSpacing: false,
-    })
+    crashed.routeEdges({ schema, positions, nudgedFallback: false })
     const fresh = createCrashingAvoid()
     const router = createLibavoidRouter(fresh.avoid, {
       skippedPasses: crashed.getCrashedPasses(),
     })
 
     expect(
-      router.routeEdges({
-        schema,
-        positions,
-        nudgedFallback: false,
-        markSpacing: false,
-      }),
+      router.routeEdges({ schema, positions, nudgedFallback: false }),
     ).toStrictEqual(routeManhattan({ schema, positions }))
     expect(fresh.calls.transactions).toBe(0)
     expect(router.getCrashedPasses()).toStrictEqual([])
@@ -106,7 +86,6 @@ describe('libavoid crash guard', () => {
         schema,
         positions,
         nudgedFallback: false,
-        markSpacing: false,
       }),
     ).toThrow('A bug in the adapter')
   })

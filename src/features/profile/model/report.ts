@@ -113,8 +113,13 @@ const phaseRows: PhaseRow[] = [
     kind: RowKind.Cpu,
   },
   {
-    label: '  channel reordering',
-    span: 'libavoid.reorder-channels',
+    label: 'channel reordering',
+    span: 'routing.reorder-channels',
+    kind: RowKind.Cpu,
+  },
+  {
+    label: 'mark spacing',
+    span: 'routing.mark-spacing',
     kind: RowKind.Cpu,
   },
   { label: 'metrics: geometry', span: 'metrics.geometry', kind: RowKind.Cpu },

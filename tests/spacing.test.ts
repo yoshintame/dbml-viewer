@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
-import { computeMetrics, type RoutedEdge } from '#src/features/layout/index'
+import {
+  computeMetrics,
+  getRouteLayout,
+  type RoutedEdge,
+} from '#src/features/layout/index'
 import {
   getMarkConflicts,
   MarkConflictKind,
@@ -120,19 +124,17 @@ describe('spacing of junction dots, line jumps and end markers', () => {
     expect(spaceMarks(edges)).toStrictEqual(edges)
   })
 
-  test('the router spaces the marks of a real layout only when asked and keeps every hard rule', async () => {
+  test('the route layout spaces the marks of a real layout only when asked and keeps every hard rule', async () => {
     const sakila = parseDbml({
       name: 'sakila',
       source: await Bun.file('fixtures/public/sakila.dbml').text(),
     })
     const router = createLibavoidRouter(await loadAvoid())
-    const [plain, spaced] = [false, true].map((markSpacing) =>
-      router.routeEdges({
-        schema: sakila,
-        positions: sakilaLayout,
-        nudgedFallback: true,
-        markSpacing,
-      }),
+    const [plain, spaced] = [false, true].map((spaceMarks) =>
+      getRouteLayout({
+        routeEdges: router.routeEdges,
+        options: { nudgedFallback: true, spaceMarks },
+      })({ schema: sakila, positions: sakilaLayout }),
     )
 
     expect(

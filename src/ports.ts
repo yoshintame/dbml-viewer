@@ -36,7 +36,6 @@ export interface EdgeRouter {
     schema: Schema
     positions: Positions
     nudgedFallback: boolean
-    markSpacing: boolean
     anchors?: EndAnchors | undefined
   }) => RoutedEdge[]
 }

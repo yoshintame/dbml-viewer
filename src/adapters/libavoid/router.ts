@@ -11,13 +11,11 @@ import {
   type Point,
   type Positions,
   type Rect,
-  reorderChannels,
   type RoutedEdge,
   routeManhattan,
   routingConfig,
   Side,
   simplifyPolyline,
-  spaceEdgeMarks,
 } from '#src/features/layout/index'
 import {
   getRefEndKey,
@@ -62,15 +60,16 @@ export function createLibavoidRouter(
     crashedPasses,
   }
   return {
-    routeEdges: ({ schema, positions, nudgedFallback, markSpacing, anchors }) =>
-      routeWithLibavoid({
-        guard,
-        schema,
-        positions,
-        nudgedFallback,
-        markSpacing,
-        anchors: anchors ?? getEndAnchors(schema),
-      }),
+    routeEdges: ({ schema, positions, nudgedFallback, anchors }) =>
+      measure('libavoid.layout', () =>
+        routeWithPasses({
+          guard,
+          schema,
+          positions,
+          nudgedFallback,
+          anchors: anchors ?? getEndAnchors(schema),
+        }),
+      ),
     getCrashedPasses: () => [...crashedPasses],
   } satisfies LibavoidRouter
 }
@@ -94,36 +93,6 @@ interface RouteWithPassesInput {
   positions: Positions
   nudgedFallback: boolean
   anchors: EndAnchors
-}
-
-interface RouteWithLibavoidOptionsInput extends RouteWithPassesInput {
-  markSpacing: boolean
-}
-
-function routeWithLibavoid({
-  guard,
-  schema,
-  positions,
-  nudgedFallback,
-  markSpacing,
-  anchors,
-}: RouteWithLibavoidOptionsInput): RoutedEdge[] {
-  return measure('libavoid.layout', () => {
-    const edges = routeWithPasses({
-      guard,
-      schema,
-      positions,
-      nudgedFallback,
-      anchors,
-    })
-    const reordered = measure('libavoid.reorder-channels', () =>
-      reorderChannels({ schema, positions, edges }),
-    )
-    if (!markSpacing) return reordered
-    return measure('libavoid.mark-spacing', () =>
-      spaceEdgeMarks({ schema, positions, edges: reordered }),
-    )
-  })
 }
 
 function routeWithPasses({
