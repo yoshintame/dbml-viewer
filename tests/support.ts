@@ -1,22 +1,47 @@
 import type { Point } from '#src/features/layout/model/geometry/index'
 import {
   Cardinality,
+  type Field,
   type Group,
   type Ref,
   type Schema,
   type Table,
 } from '#src/features/schema/index'
 
+interface MakeFieldInput {
+  name: string
+  type?: string
+  isPrimaryKey?: boolean
+}
+
+export function makeField({
+  name,
+  type = 'int',
+  isPrimaryKey = false,
+}: MakeFieldInput): Field {
+  return {
+    name,
+    type,
+    isPrimaryKey,
+    isNotNull: false,
+    isUnique: false,
+    isIncrement: false,
+    defaultValue: undefined,
+    note: undefined,
+  }
+}
+
 export function makeTable(id: string, groupId?: string): Table {
   return {
     id,
     name: id,
     fields: [
-      { name: 'id', type: 'int', isPrimaryKey: true },
-      { name: 'fk', type: 'int', isPrimaryKey: false },
+      makeField({ name: 'id', isPrimaryKey: true }),
+      makeField({ name: 'fk' }),
     ],
     groupId,
     headerColor: undefined,
+    note: undefined,
   }
 }
 

@@ -7,7 +7,13 @@ import {
 import { getCellDistance } from '#src/features/layout/model/metrics/affinity'
 import { computeMetrics } from '#src/features/layout/model/metrics/index'
 
-import { makeRef, makeSchema, makeTable, positionsOf } from './support'
+import {
+  makeField,
+  makeRef,
+  makeSchema,
+  makeTable,
+  positionsOf,
+} from './support'
 
 function makeJunctionSchema() {
   return makeSchema({
@@ -16,8 +22,8 @@ function makeJunctionSchema() {
       {
         ...makeTable('PlaylistTrack'),
         fields: [
-          { name: 'PlaylistId', type: 'int', isPrimaryKey: true },
-          { name: 'TrackId', type: 'int', isPrimaryKey: true },
+          makeField({ name: 'PlaylistId', isPrimaryKey: true }),
+          makeField({ name: 'TrackId', isPrimaryKey: true }),
         ],
       },
       makeTable('Track'),

@@ -128,6 +128,41 @@ describe('layout fingerprint', () => {
     expect(getSchemaFingerprint(colored)).toBe(fingerprint)
   })
 
+  test('ignores field notes, flags, defaults and group notes: same sizes, saved layout and plan', () => {
+    const annotated = schemaOf({
+      tables: {
+        ...baseTables,
+        a: [
+          "id int [pk, increment, note: '''\n    Multi-line\n    rationale <b>\"x\"</b>\n  ''']",
+          "fk int [not null, unique, default: 42, note: 'why fk']",
+          "Note: '''\n  What a is for.\n  '''",
+        ],
+        b: ['id int [pk]', 'a_id int [default: `now()`, not null]'],
+      },
+      extra: "TableGroup other [note: 'Rest of the schema'] {\n  d\n}",
+    })
+    const plain = schemaOf({
+      tables: baseTables,
+      extra: 'TableGroup other {\n  d\n}',
+    })
+    const tableA = annotated.tables.find((table) => table.id === 'a')
+
+    expect(tableA?.note).toBe('What a is for.')
+    expect(tableA?.fields[1]?.defaultValue).toBe('42')
+    expect(annotated.groups.at(-1)?.note).toBe('Rest of the schema')
+    expect(getSchemaFingerprint(annotated)).toBe(getSchemaFingerprint(plain))
+    expect(annotated.tables.map(getTableWidth)).toStrictEqual(
+      plain.tables.map(getTableWidth),
+    )
+    expect(annotated.tables.map(getTableHeight)).toStrictEqual(
+      plain.tables.map(getTableHeight),
+    )
+    expect(savedOf(annotated)).toStrictEqual(savedOf(plain))
+    expect(
+      planLayoutUpdate({ schema: annotated, saved: savedOf(plain) }),
+    ).toStrictEqual({ kind: 'unchanged' })
+  })
+
   test('changes with a field type, a field, a group, a ref or a table', () => {
     const changed = [
       schemaOf({ tables: { ...baseTables, a: ['id bigint [pk]', 'fk int'] } }),

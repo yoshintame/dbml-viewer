@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import {
   Cardinality,
+  type Field,
   type Group,
   type Ref,
   type RefEnd,
@@ -33,6 +34,7 @@ export function parseDbml({ name, source }: ParseDbmlInput): Schema {
         name: group.name,
         tableIds,
         color: getColor(group.color),
+        note: getNote(group.note),
       }
     })
 
@@ -44,13 +46,10 @@ export function parseDbml({ name, source }: ParseDbmlInput): Schema {
     return {
       id,
       name: id,
-      fields: table.fields.map((field) => ({
-        name: field.name,
-        type: fieldTypeSchema.parse(field.type).type_name,
-        isPrimaryKey: field.pk,
-      })),
+      fields: table.fields.map((field) => getField(field)),
       groupId: groupIdByTableId.get(id),
       headerColor: getColor(table.headerColor),
+      note: getNote(table.note),
     }
   })
 
@@ -113,6 +112,57 @@ function getRefEnd({ endpoint, tablesById }: GetRefEndInput): RefEnd {
 }
 
 const fieldTypeSchema = z.object({ type_name: z.string() })
+
+const dbmlFieldSchema = z.object({
+  name: z.string(),
+  type: fieldTypeSchema,
+  pk: z.boolean().nullish(),
+  not_null: z.boolean().nullish(),
+  unique: z.boolean().nullish(),
+  increment: z.boolean().nullish(),
+  dbdefault: z
+    .object({
+      type: z.string(),
+      value: z.union([z.string(), z.number(), z.boolean()]),
+    })
+    .nullish(),
+  note: z.string().nullish(),
+})
+
+function getField(field: unknown): Field {
+  const parsed = dbmlFieldSchema.parse(field)
+  return {
+    name: parsed.name,
+    type: parsed.type.type_name,
+    isPrimaryKey: parsed.pk === true,
+    isNotNull: parsed.not_null === true,
+    isUnique: parsed.unique === true,
+    isIncrement: parsed.increment === true,
+    defaultValue:
+      parsed.dbdefault === null || parsed.dbdefault === undefined
+        ? undefined
+        : getDefaultValueText(parsed.dbdefault),
+    note: getNote(parsed.note),
+  }
+}
+
+interface DefaultValue {
+  type: string
+  value: string | number | boolean
+}
+
+function getDefaultValueText({ type, value }: DefaultValue) {
+  return match(type)
+    .with('string', () => `'${String(value)}'`)
+    .with('expression', () => `\`${String(value)}\``)
+    .otherwise(() => String(value))
+}
+
+function getNote(note: unknown) {
+  if (typeof note !== 'string') return undefined
+  const trimmed = note.trim()
+  return trimmed.length === 0 ? undefined : trimmed
+}
 
 function getColor(color: unknown) {
   return typeof color === 'string' ? color : undefined

@@ -6,7 +6,13 @@ import {
   scoreWeights,
 } from '#src/features/layout/model/metrics/index'
 
-import { makeRef, makeSchema, makeTable, positionsOf } from './support'
+import {
+  makeField,
+  makeRef,
+  makeSchema,
+  makeTable,
+  positionsOf,
+} from './support'
 
 const noHardViolations = {
   tableOverlaps: 0,
@@ -192,10 +198,7 @@ describe('hard metrics', () => {
       tables: [
         {
           ...hub,
-          fields: [
-            ...hub.fields,
-            { name: 'other', type: 'int', isPrimaryKey: false },
-          ],
+          fields: [...hub.fields, makeField({ name: 'other' })],
         },
         makeTable('b'),
         makeTable('c'),
@@ -446,8 +449,20 @@ describe('soft metrics', () => {
         makeTable('h1', 'two'),
       ],
       groups: [
-        { id: 'one', name: 'one', tableIds: ['g1', 'g2'], color: undefined },
-        { id: 'two', name: 'two', tableIds: ['h1'], color: undefined },
+        {
+          id: 'one',
+          name: 'one',
+          tableIds: ['g1', 'g2'],
+          color: undefined,
+          note: undefined,
+        },
+        {
+          id: 'two',
+          name: 'two',
+          tableIds: ['h1'],
+          color: undefined,
+          note: undefined,
+        },
       ],
     })
     const positions = positionsOf({

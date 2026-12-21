@@ -31,8 +31,15 @@ const schema = makeSchema({
       name: 'left',
       tableIds: ['a', 'b', 'added'],
       color: undefined,
+      note: undefined,
     },
-    { id: 'right', name: 'right', tableIds: ['c'], color: undefined },
+    {
+      id: 'right',
+      name: 'right',
+      tableIds: ['c'],
+      color: undefined,
+      note: undefined,
+    },
   ],
 })
 
@@ -112,6 +119,7 @@ describe('pinned insertion', () => {
           name: 'inner',
           tableIds: ['a', 'added'],
           color: undefined,
+          note: undefined,
         },
       ],
     })

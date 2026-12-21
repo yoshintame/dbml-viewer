@@ -108,13 +108,24 @@ bun run profile hierarchical magento --seeds 1                                  
 - `fixtures/public/`: Sakila, Chinook, Northwind and WideWorldImporters as DBML, plus three large real schemas for profiling at target sizes: AdventureWorks (71 tables, 5 groups), Forem (136 tables, ungrouped) and a 26-module Magento 2 subset (255 tables, 26 groups); sources and licenses are in `fixtures/public/README.md`, converters in `tools/fixtures/`.
 - `fixtures/private/` is gitignored. It holds work schemas; a `<name>.dbdiagram` next to `<name>.dbml` adds the hand layout from `defaultView.tablePositions` as the `hand` variant.
 
+## Parsed DBML
+
+The schema model reads this subset of DBML; everything else (enums, indexes, checks, `DiagramView`, `Project` settings, sticky notes) is ignored:
+
+- tables with their schema (`schema.table` unless `public`), `headercolor` and `Note`;
+- fields with name, type name, `pk`, `not null`, `unique`, `increment`, `default` and `note`. The default is kept as DBML-like text: strings in single quotes (`'active'`), expressions in backticks (`` `now()` ``), numbers, booleans and `null` bare;
+- refs, inline or standalone, with their cardinality; a composite ref keeps only its first field.;
+- TableGroups with their tables, `color` and `note`.
+
+Notes are plain text, multi-line allowed: they are kept as the parser returns them (a triple-quoted note loses its common indentation), only trimmed, and an empty note counts as none. Notes, flags and defaults change neither the fingerprint nor table sizes nor any layout result; only names and types size a table.
+
 ## How it works
 
 The code is split by subdomain and, inside each, by role: `model/` holds pure types and rules, `operations/` the operations that reach the outside world only through ports, and `index.ts` is the only public entry of a module. Ports live in `src/ports.ts`, driven adapters in `src/adapters/`, and every runtime has its own folder with an entry point (`main.ts`), a composition root (`root.ts`, the only place that builds adapters and may read `process.env`) and thin driving code. `oxlint.config.ts` enforces these boundaries and `tests/boundaries.test.ts` runs that config on probe files to show that it does.
 
 | Path | Role |
 | --- | --- |
-| `src/features/schema` | Model. `@dbml/core` -> tables, fields, refs (first field of composite FKs), TableGroups. Non-`public` tables are `schema.table`. `Schema.clusters` carries inferred sub-clusters (empty after parsing). |
+| `src/features/schema` | Model. `@dbml/core` -> tables, fields, refs (first field of composite FKs), TableGroups. Non-`public` tables are `schema.table`. `Schema.clusters` carries inferred sub-clusters (empty after parsing). See Parsed DBML below for what is read. |
 | `src/features/layout` | Layout of one schema: the model below and its operations. `layoutSchema` (`operations/layout-schema.ts`) infers auto-clusters, gets ELK start layouts through `StartLayouts` (or reads `previous` positions back), runs the seeds and the refinement through `EvaluationPool` (a single seed always on the in-process pool of `createInlinePool`, `operations/inline-pool.ts`) and routes the final layout in the pool. `layoutDbmlFile` (`operations/layout-dbml-file.ts`) is the `layout` operation: it reads the schema (named after its file) and its layout file through the `DiagramStore` port, lays out from scratch, routes an unchanged layout or applies the patch plan with `insertPinned` (`operations/insert-pinned.ts`), and writes the layout file; see Layout file above. `readDiagramPositions` and `saveDiagram` (`operations/diagram-file.ts`) read and write the diagram JSON. |
 | `src/features/layout/model/analysis` | Schema-derived structure. Affinities: a leaf table (one neighbour) to that neighbour, a junction table (2+ parents, at least half of its fields FKs) to each parent, name-prefix pairs (`Playlist`/`PlaylistTrack`, `film`/`film_actor`), and connected pairs sharing a schema or a leading name token. Auto-clusters: a TableGroup, or the ungrouped tables, with 9+ tables is split by greedy modularity merging on FK plus affinity weights into communities of at most 8 tables; a community under 3 tables then joins the community it is most strongly connected to if the result stays within 8 tables, or within 10 when it is a single table (`leafOverflow`), so a cluster has at most 10 tables; a set that ends up with fewer than two clusters of 2+ tables (one cluster covering the whole set, or one cluster plus loose tables) gets no clusters; ties break by table order, so the result is deterministic. A cluster is named by the common name prefix of its members or its best-connected table. Explicit groups are never crossed. |
 | `src/features/layout/model/geometry` | Table = rectangle: header 32 px, one 32 px row per field, width estimated from content (min 200, max 400). Calibrated on a dbdiagram screenshot, where 1 unit = 1 px and widths were 218-316 px. Ports sit on the left and right side of a field row. Also group frame insets, group boxes, diagram bounds and the segment predicates, all on one 1 px tolerance. |

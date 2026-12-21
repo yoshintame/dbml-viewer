@@ -7,6 +7,11 @@ export interface Field {
   name: string
   type: string
   isPrimaryKey: boolean
+  isNotNull: boolean
+  isUnique: boolean
+  isIncrement: boolean
+  defaultValue: string | undefined
+  note: string | undefined
 }
 
 export interface Table {
@@ -15,6 +20,7 @@ export interface Table {
   fields: Field[]
   groupId: string | undefined
   headerColor: string | undefined
+  note: string | undefined
 }
 
 export interface RefEnd {
@@ -34,6 +40,7 @@ export interface Group {
   name: string
   tableIds: string[]
   color: string | undefined
+  note: string | undefined
 }
 
 export interface Cluster {

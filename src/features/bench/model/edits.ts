@@ -2,6 +2,7 @@ import { match } from 'ts-pattern'
 
 import {
   Cardinality,
+  type Field,
   type Ref,
   type Schema,
   type Table,
@@ -56,13 +57,14 @@ function addTable(schema: Schema): Schema {
     id: 'edit_audit_event',
     name: 'edit_audit_event',
     fields: [
-      { name: 'id', type: 'bigint', isPrimaryKey: true },
-      { name: 'subject_id', type: 'bigint', isPrimaryKey: false },
-      { name: 'payload', type: 'jsonb', isPrimaryKey: false },
-      { name: 'created_at', type: 'timestamptz', isPrimaryKey: false },
+      getAddedField({ name: 'id', type: 'bigint', isPrimaryKey: true }),
+      getAddedField({ name: 'subject_id', type: 'bigint' }),
+      getAddedField({ name: 'payload', type: 'jsonb' }),
+      getAddedField({ name: 'created_at', type: 'timestamptz' }),
     ],
     groupId: hub.groupId,
     headerColor: undefined,
+    note: undefined,
   }
   const ref: Ref = {
     id: 'ref-edit-added-table',
@@ -118,6 +120,29 @@ function addRef(schema: Schema): Schema {
     },
   }
   return { ...schema, refs: [...schema.refs, ref] }
+}
+
+interface GetAddedFieldInput {
+  name: string
+  type: string
+  isPrimaryKey?: boolean
+}
+
+function getAddedField({
+  name,
+  type,
+  isPrimaryKey = false,
+}: GetAddedFieldInput): Field {
+  return {
+    name,
+    type,
+    isPrimaryKey,
+    isNotNull: false,
+    isUnique: false,
+    isIncrement: false,
+    defaultValue: undefined,
+    note: undefined,
+  }
 }
 
 function getLargestTable(schema: Schema) {
