@@ -300,3 +300,9 @@ git push --atomic origin main v0.1.0           # the tag reaches GitHub before o
 The trusted publisher exists before the push: that push already starts the `release` job, and without the trusted publisher semantic-release fails npm authentication in `verifyConditions`. Without the tag the first release run sees no version and publishes `1.0.0`; a commit after the tag with `BREAKING CHANGE` or `type!:` also gives `1.0.0`. The trusted publisher names the calling workflow `ci.yml` of this repository, not the shared `release-semantic.yml` it calls; on npmjs.com it is the package's Settings -> Trusted Publisher -> GitHub Actions with that file name, no environment and **Allow npm publish** on (`npm trust` also asks for 2FA, `--dry-run` shows the binding without creating it). The binding cannot be edited: renaming `ci.yml` or the package means deleting and creating it again. After the next push to `main` the release log shows `OIDC token exchange with the npm registry succeeded` and `Found git tag v0.1.0 associated with version 0.1.0`.
 
 `tools/libavoid-bench/build.sh` downloads adaptagrams at a pinned commit into `.cache/libavoid`, compiles libavoid with clang++ (no autotools) and links `tools/libavoid-bench/route-scene.cpp`.
+
+## License
+
+Copyright 2026 Mikhail Ivanov. dbml-viewer is licensed under the Apache License 2.0, see [`LICENSE`](LICENSE).
+
+The fixtures in `fixtures/public/` keep their own licenses (MIT, BSD 3-clause, AGPL-3.0 for Forem, OSL-3.0 for Magento), listed in [`fixtures/public/README.md`](fixtures/public/README.md); the Apache License does not apply to them. They are not part of the npm package.

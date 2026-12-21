@@ -3,6 +3,7 @@
   "version": "0.0.0-development",
   "description": "Lay out DBML schemas as ER diagrams and review them in a local server",
   "author": "Mikhail Ivanov <m.ivanov0427@gmail.com>",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/yoshintame/dbml-viewer.git"
