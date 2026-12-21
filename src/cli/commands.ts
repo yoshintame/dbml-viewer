@@ -36,6 +36,13 @@ const usage = `Usage:
 const benchUsage = `
   bun run bench [--only a,b] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
 
+const flagsUsage = `
+
+  open              start the review server if needed, update the layout file, print the page URL with its login key
+  --relayout        lay the schema out from scratch instead of patching the saved arrangement
+  --layout-cache    keep the layout file in $XDG_CACHE_HOME/dbml-viewer, not as <schema>.layout.json next to the schema
+  --port N          review server port (default 4527 or DBML_VIEWER_PORT)`
+
 const benchUnavailable =
   'bench is a development command: run `bun run bench` in a dbml-viewer checkout, an installed copy has no fixtures.'
 
@@ -53,7 +60,7 @@ export interface BenchRoots {
   outRoot: string
 }
 
-interface RunCommandInput {
+export interface RunCommandInput {
   argv: string[]
   loadDeps: () => Promise<LayoutFileDeps>
   bench: BenchRoots | undefined
@@ -79,6 +86,7 @@ export async function runCommand({
       'layout-cache': { type: 'boolean', default: false },
       seed: { type: 'string', default: '1' },
       port: { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
       svg: { type: 'string' },
       html: { type: 'string' },
       only: { type: 'string' },
@@ -93,7 +101,12 @@ export async function runCommand({
   const [command, schemaPath] = positionals
   const seed = Number(values.seed)
   const port = parsePort(values.port ?? review.envPort)
-  const usageText = bench === undefined ? usage : usage + benchUsage
+  const usageText =
+    (bench === undefined ? usage : usage + benchUsage) + flagsUsage
+  if (values.help) {
+    console.log(usageText)
+    return 0
+  }
 
   return match(command)
     .with('open', () =>

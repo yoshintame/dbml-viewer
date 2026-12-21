@@ -8,7 +8,7 @@ import {
   test,
 } from 'bun:test'
 
-import { runCommand } from '#src/cli/commands'
+import { runCommand, type RunCommandInput } from '#src/cli/commands'
 import type { LayoutFileDeps } from '#src/features/layout/index'
 import {
   getHealthProof,
@@ -99,7 +99,18 @@ function createControl(outcome: ReviewOutcome): ServerControlDeps {
 }
 
 function run(argv: string[], outcome: ReviewOutcome = { kind: 'unchanged' }) {
+  return runCommand(createInput(argv, outcome))
+}
+
+function runInstalled(argv: string[]) {
   return runCommand({
+    ...createInput(argv, { kind: 'unchanged' }),
+    bench: undefined,
+  })
+}
+
+function createInput(argv: string[], outcome: ReviewOutcome): RunCommandInput {
+  return {
     argv,
     loadDeps: () => Promise.resolve(createLayoutDeps()),
     bench: { fixturesRoot: '/fixtures', outRoot: '/out' },
@@ -110,7 +121,7 @@ function run(argv: string[], outcome: ReviewOutcome = { kind: 'unchanged' }) {
       logPath: '/state/server.log',
       loadControl: () => createControl(outcome),
     },
-  })
+  }
 }
 
 describe('CLI outcome report', () => {
@@ -176,5 +187,24 @@ describe('CLI outcome report', () => {
     expect(errors.mock.calls.at(-1)).toStrictEqual([
       'a.dbml was not laid out: 1:1 oops. The page keeps the previous version, shows the reason and offers the next step.',
     ])
+  })
+
+  test('help prints the usage with the open flags, and bench outside a checkout names the checkout', async () => {
+    expect(await runInstalled(['open', '--help'])).toBe(0)
+    const help = String(logs.mock.calls[0]?.[0])
+    for (const flag of ['--layout-cache', '--relayout', '--port N'])
+      expect(help).toContain(flag)
+    expect(help).not.toContain('bench')
+
+    expect(await runInstalled(['bench'])).toBe(2)
+    expect(errors.mock.calls).toStrictEqual([
+      [
+        'bench is a development command: run `bun run bench` in a dbml-viewer checkout, an installed copy has no fixtures.',
+      ],
+    ])
+
+    logs.mockClear()
+    expect(await run(['-h'])).toBe(0)
+    expect(String(logs.mock.calls[0]?.[0])).toContain('bun run bench')
   })
 })
