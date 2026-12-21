@@ -1,6 +1,7 @@
 import { omit } from 'es-toolkit'
 
 import {
+  createInlinePool,
   type LayoutDeps,
   layoutSchema,
   toLayoutFile,
@@ -38,7 +39,12 @@ export async function profileFixture(
   const parseMs = performance.now() - parsedAt
   const optimizedAt = performance.now()
   const result = await layoutSchema(
-    { ...deps, pool: options.parallel ? deps.pool : undefined },
+    {
+      ...deps,
+      pool: options.parallel
+        ? deps.pool
+        : createInlinePool(deps.router.routeEdges),
+    },
     {
       schema,
       seed: options.seed,

@@ -1,8 +1,8 @@
 import {
   applySchemaEdit,
+  createInlinePool,
   type Displacement,
   evaluateLayout,
-  evaluatePositionsJob,
   getDisplacement,
   getRouteLayout,
   inferClusters,
@@ -17,11 +17,6 @@ import {
   insertPinned,
 } from '#src/features/profile/model/pinned-insertion'
 import type { Cluster, Schema, Table } from '#src/features/schema/index'
-import type { EvaluationPool } from '#src/ports'
-
-export interface ProfileDeps extends LayoutDeps {
-  pool: EvaluationPool
-}
 
 export interface IncrementalOutcome {
   name: string
@@ -55,7 +50,7 @@ interface RunIncrementalInput {
 }
 
 export async function runIncremental(
-  deps: ProfileDeps,
+  deps: LayoutDeps,
   {
     schema,
     base,
@@ -141,7 +136,7 @@ export async function runIncremental(
 interface InsertGreedilyInput {
   schema: Schema
   base: Positions
-  deps: ProfileDeps
+  deps: LayoutDeps
   table: Table
   parallel: boolean
   prefilter: boolean
@@ -164,12 +159,10 @@ async function insertGreedily({
     schema,
     base,
     tableIds: [table.id],
-    evaluatePositions: parallel
-      ? deps.pool.evaluatePositions
-      : (job) =>
-          Promise.resolve(
-            evaluatePositionsJob({ job, routeEdges: deps.router.routeEdges }),
-          ),
+    evaluatePositions: (parallel
+      ? deps.pool
+      : createInlinePool(deps.router.routeEdges)
+    ).evaluatePositions,
     shortlistSize: prefilter ? 8 : undefined,
   })
 

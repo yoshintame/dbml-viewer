@@ -1,14 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
+import { createInlinePool } from '#src/features/layout/index'
 import {
   getGroupBoxes,
   getRectIntersectionArea,
   getTableRects,
 } from '#src/features/layout/model/geometry/index'
-import {
-  evaluatePositionsJob,
-  type EvaluatePositionsJob,
-} from '#src/features/layout/model/optimizer/index'
 import {
   getPinnedCandidates,
   insertPinned,
@@ -16,14 +13,6 @@ import {
 
 import { loadTestDeps, testPool } from './deps'
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
-
-async function getInlineEvaluation() {
-  const { router } = await loadTestDeps()
-  return (job: EvaluatePositionsJob) =>
-    Promise.resolve(
-      evaluatePositionsJob({ job, routeEdges: router.routeEdges }),
-    )
-}
 
 const schema = makeSchema({
   tables: [
@@ -89,15 +78,14 @@ describe('pinned insertion', () => {
   })
 
   test('keeps every existing table at its exact position, with workers or inline', async () => {
-    const inlineEvaluation = await getInlineEvaluation()
+    const { router } = await loadTestDeps()
+    const inlinePool = createInlinePool(router.routeEdges)
     const run = (parallel: boolean) =>
       insertPinned({
         schema,
         base,
         tableIds: ['added'],
-        evaluatePositions: parallel
-          ? testPool.evaluatePositions
-          : inlineEvaluation,
+        evaluatePositions: (parallel ? testPool : inlinePool).evaluatePositions,
         shortlistSize: undefined,
       })
     const [inline, pooled] = [await run(false), await run(true)]
@@ -145,11 +133,12 @@ describe('pinned insertion', () => {
     expect(candidates.points.length).toBeGreaterThan(0)
     expect(candidates.relaxedGroupFrame).toBe(true)
 
+    const { router } = await loadTestDeps()
     const insertion = await insertPinned({
       schema: boxedSchema,
       base: boxedBase,
       tableIds: ['added'],
-      evaluatePositions: await getInlineEvaluation(),
+      evaluatePositions: createInlinePool(router.routeEdges).evaluatePositions,
       shortlistSize: 4,
     })
     expect(insertion.relaxedGroupFrame).toBe(true)

@@ -6,7 +6,6 @@ export {
   renderHierarchicalEstimate,
 } from './operations/hierarchical'
 export {
-  type ProfileDeps,
   renderIncrementalReport,
   runIncremental,
 } from './operations/incremental'

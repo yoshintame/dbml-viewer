@@ -7,22 +7,20 @@ import {
   defaultOptimizerTuning,
   evaluateCheap,
   evaluateFull,
-  evaluateStatesJob,
-  type EvaluateStatesJob,
   type FullCandidate,
   getFreshMode,
   getStabilityMode,
   optimizerConfig,
   type OptimizerTuning,
   refine,
-  runSeedJob,
-  type SeedJob,
   type SeedResult,
   type StartPositions,
 } from '#src/features/layout/model/optimizer/index'
 import type { Cluster, Schema } from '#src/features/schema/index'
 import type { EdgeRouter, EvaluationPool, StartLayouts } from '#src/ports'
 import { measure, measureAsync } from '#src/shared/probe/index'
+
+import { createInlinePool } from './inline-pool'
 
 export interface SeedSummary {
   seed: number
@@ -64,7 +62,7 @@ export interface OptimizeResult extends EvaluatedLayout {
 export interface LayoutDeps {
   router: EdgeRouter
   startLayouts: StartLayouts
-  pool?: EvaluationPool | undefined
+  pool: EvaluationPool
 }
 
 export interface LayoutSchemaInput {
@@ -117,9 +115,10 @@ export async function layoutSchema(
     (_, index) => seed * Math.max(1, seedCount) + index,
   )
 
+  const seedPool = seeds.length > 1 ? pool : createInlinePool(router.routeEdges)
   const results = await measureAsync('seeds.wall', () =>
-    runSeedJobs({
-      jobs: seeds.map((jobSeed) => ({
+    seedPool.runSeedJobs(
+      seeds.map((jobSeed) => ({
         schema,
         routeOptions,
         starts: mode.starts,
@@ -128,9 +127,7 @@ export async function layoutSchema(
         previous: mode.previous,
         seed: jobSeed,
       })),
-      router,
-      pool: seeds.length > 1 ? pool : undefined,
-    }),
+    ),
   )
   const winner = pickWinner(results)
   const refinedAt = performance.now()
@@ -146,10 +143,11 @@ export async function layoutSchema(
         keep: tuning.refinePrefilter,
       }),
       evaluateStates: (states) =>
-        evaluateStates({
-          job: { schema, routeOptions, previous: mode.previous, states },
-          router,
-          pool,
+        pool.evaluateStates({
+          schema,
+          routeOptions,
+          previous: mode.previous,
+          states,
         }),
     }),
   )
@@ -231,40 +229,6 @@ async function getStartPositions({
     startLayouts.stress(schema),
   )
   return { layered, stress }
-}
-
-interface RunSeedJobsInput {
-  jobs: SeedJob[]
-  router: EdgeRouter
-  pool: EvaluationPool | undefined
-}
-
-function runSeedJobs({
-  jobs,
-  router,
-  pool,
-}: RunSeedJobsInput): Promise<SeedResult[]> {
-  return pool === undefined
-    ? Promise.resolve(
-        jobs.map((job) => runSeedJob({ job, routeEdges: router.routeEdges })),
-      )
-    : pool.runSeedJobs(jobs)
-}
-
-interface EvaluateStatesInput {
-  job: EvaluateStatesJob
-  router: EdgeRouter
-  pool: EvaluationPool | undefined
-}
-
-function evaluateStates({
-  job,
-  router,
-  pool,
-}: EvaluateStatesInput): Promise<FullCandidate[]> {
-  return pool === undefined
-    ? Promise.resolve(evaluateStatesJob({ job, routeEdges: router.routeEdges }))
-    : pool.evaluateStates(job)
 }
 
 interface GetRefinePrefilterInput {

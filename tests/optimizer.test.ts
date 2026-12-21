@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   applySchemaEdit,
+  createInlinePool,
   getDisplacement,
   layoutSchema,
   SchemaEdit,
@@ -106,12 +107,17 @@ describe('determinism', () => {
     const schema = await loadFixture('chinook')
     const deps = await loadTestDeps()
     const run = (parallel: boolean) =>
-      layoutSchema(parallel ? deps : { ...deps, pool: undefined }, {
-        schema,
-        seed: 2,
-        iterationScale: quick,
-        seedCount: 3,
-      })
+      layoutSchema(
+        parallel
+          ? deps
+          : { ...deps, pool: createInlinePool(deps.router.routeEdges) },
+        {
+          schema,
+          seed: 2,
+          iterationScale: quick,
+          seedCount: 3,
+        },
+      )
     const [first, second, inline] = [
       await run(true),
       await run(true),
@@ -135,14 +141,19 @@ describe('determinism', () => {
     const schema = await loadFixture('chinook')
     const deps = await loadTestDeps()
     const run = (parallel: boolean) =>
-      layoutSchema(parallel ? deps : { ...deps, pool: undefined }, {
-        schema,
-        seed: 2,
-        iterationScale: quick,
-        seedCount: 2,
-        refinePasses: 1,
-        tuning: { finalNudgeOnly: false, refinePrefilter: 0 },
-      })
+      layoutSchema(
+        parallel
+          ? deps
+          : { ...deps, pool: createInlinePool(deps.router.routeEdges) },
+        {
+          schema,
+          seed: 2,
+          iterationScale: quick,
+          seedCount: 2,
+          refinePasses: 1,
+          tuning: { finalNudgeOnly: false, refinePrefilter: 0 },
+        },
+      )
     const [first, second, inline] = [
       await run(true),
       await run(true),

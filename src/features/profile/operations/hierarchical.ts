@@ -1,4 +1,5 @@
 import {
+  createInlinePool,
   evaluateLayout,
   getBounds,
   getRouteLayout,
@@ -66,7 +67,7 @@ export async function estimateHierarchical(
     }
     const startedAt = performance.now()
     const result = await layoutSchema(
-      { ...deps, pool: undefined },
+      { ...deps, pool: createInlinePool(deps.router.routeEdges) },
       { schema: subSchema, seed, seedCount },
     )
     groups.push({

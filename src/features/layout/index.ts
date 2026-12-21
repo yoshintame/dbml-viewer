@@ -68,6 +68,7 @@ export {
   routingConfig,
   simplifyPolyline,
 } from './model/routing/index'
+export { createInlinePool } from './operations/inline-pool'
 export {
   type LayoutDeps,
   layoutSchema,

@@ -9,6 +9,7 @@ import { findFixtures } from '#src/features/bench/index'
 import {
   defaultOptimizerTuning,
   getPositionsFromLayoutFile,
+  type LayoutDeps,
   layoutSchema,
   parseLayoutFile,
   parseRefinePasses,
@@ -16,7 +17,6 @@ import {
 import {
   estimateHierarchical,
   type FixtureProfile,
-  type ProfileDeps,
   profileFixture,
   type ProfileOptions,
   renderCpuSummary,
@@ -38,7 +38,7 @@ const usage = `Usage:
   bun run profile router-session <fixture> --base layout.json [--repeat 20]
   bun run profile hierarchical <fixture> [--seeds 1] [--seed 1]`
 
-export interface ProfileCliDeps extends ProfileDeps {
+export interface ProfileCliDeps extends LayoutDeps {
   routerSpikes: RouterSpikes
 }
 
