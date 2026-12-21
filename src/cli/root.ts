@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
@@ -24,11 +25,14 @@ import {
 } from '#src/features/review/index'
 import { packageVersion } from '#src/shared/package/index'
 
-import { runCommand } from './commands'
+import { type BenchRoots, runCommand } from './commands'
 
 const workerUrl = new URL('../worker/main.ts', import.meta.url)
 const serverEntry = new URL('../server/main.ts', import.meta.url)
 export const benchOutRoot = fileURLToPath(new URL('../../out', import.meta.url))
+const benchFixturesRoot = fileURLToPath(
+  new URL('../../fixtures', import.meta.url),
+)
 
 export function runCli(argv: string[]) {
   const paths = getReviewPaths({ env: process.env, home: homedir() })
@@ -36,7 +40,7 @@ export function runCli(argv: string[]) {
   return runCommand({
     argv,
     loadDeps: loadLayoutDeps,
-    benchOutRoot,
+    bench: findBenchRoots(),
     layoutCacheDir: paths.layoutCacheDir,
     cwd: process.cwd(),
     review: {
@@ -48,6 +52,12 @@ export function runCli(argv: string[]) {
     console.error(error)
     return 1
   })
+}
+
+function findBenchRoots(): BenchRoots | undefined {
+  return existsSync(benchFixturesRoot)
+    ? { fixturesRoot: benchFixturesRoot, outRoot: benchOutRoot }
+    : undefined
 }
 
 async function loadLayoutDeps(): Promise<LayoutFileDeps> {

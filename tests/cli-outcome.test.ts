@@ -102,7 +102,7 @@ function run(argv: string[], outcome: ReviewOutcome = { kind: 'unchanged' }) {
   return runCommand({
     argv,
     loadDeps: () => Promise.resolve(createLayoutDeps()),
-    benchOutRoot: '/out',
+    bench: { fixturesRoot: '/fixtures', outRoot: '/out' },
     layoutCacheDir: '/cache',
     cwd: '/work',
     review: {
@@ -118,7 +118,7 @@ describe('CLI outcome report', () => {
     expect(await run(['layout', 'a.dbml'])).toBe(3)
     expect(errors.mock.calls).toStrictEqual([
       [
-        '/work/a.layout.json is not a layout file this version can read (bad version). Run `bun run layout a.dbml --relayout` to lay the schema out from scratch.',
+        '/work/a.layout.json is not a layout file this version can read (bad version). Run `dbml-viewer layout a.dbml --relayout` to lay the schema out from scratch.',
       ],
     ])
     errors.mockClear()
@@ -131,7 +131,7 @@ describe('CLI outcome report', () => {
     ).toBe(3)
     expect(errors.mock.calls).toStrictEqual([
       [
-        '/work/a.layout.json is not a layout file this version can read (bad version). Run `bun run open a.dbml --relayout` to lay the schema out from scratch. The page keeps the previous version, shows the reason and offers the next step.',
+        '/work/a.layout.json is not a layout file this version can read (bad version). Run `dbml-viewer open a.dbml --relayout` to lay the schema out from scratch. The page keeps the previous version, shows the reason and offers the next step.',
       ],
     ])
     expect(logs.mock.calls).toStrictEqual([

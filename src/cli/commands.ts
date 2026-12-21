@@ -29,10 +29,15 @@ import {
 } from '#src/features/review/index'
 
 const usage = `Usage:
-  bun run src/cli/main.ts open <schema.dbml> [--layout-cache] [--relayout] [--port N]
-  bun run src/cli/main.ts server status|stop [--port N]
-  bun run src/cli/main.ts layout <schema.dbml> [--relayout] [--layout-cache] [--seed N] [-o diagram.json] [--svg out.svg] [--html page.html]
-  bun run src/cli/main.ts bench [--only a,b] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
+  dbml-viewer open <schema.dbml> [--layout-cache] [--relayout] [--port N]
+  dbml-viewer server status|stop [--port N]
+  dbml-viewer layout <schema.dbml> [--relayout] [--layout-cache] [--seed N] [-o diagram.json] [--svg out.svg] [--html page.html]`
+
+const benchUsage = `
+  bun run bench [--only a,b] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
+
+const benchUnavailable =
+  'bench is a development command: run `bun run bench` in a dbml-viewer checkout, an installed copy has no fixtures.'
 
 const needsRelayoutExitCode = 3
 const unsafeLayoutPathExitCode = 4
@@ -43,10 +48,15 @@ interface ReviewCommandsInput {
   loadControl: (port: number) => ServerControlDeps
 }
 
+export interface BenchRoots {
+  fixturesRoot: string
+  outRoot: string
+}
+
 interface RunCommandInput {
   argv: string[]
   loadDeps: () => Promise<LayoutFileDeps>
-  benchOutRoot: string
+  bench: BenchRoots | undefined
   layoutCacheDir: string
   cwd: string
   review: ReviewCommandsInput
@@ -55,7 +65,7 @@ interface RunCommandInput {
 export async function runCommand({
   argv,
   loadDeps,
-  benchOutRoot,
+  bench,
   layoutCacheDir,
   cwd,
   review,
@@ -83,6 +93,7 @@ export async function runCommand({
   const [command, schemaPath] = positionals
   const seed = Number(values.seed)
   const port = parsePort(values.port ?? review.envPort)
+  const usageText = bench === undefined ? usage : usage + benchUsage
 
   return match(command)
     .with('open', () =>
@@ -105,13 +116,13 @@ export async function runCommand({
           },
         )
         .otherwise(() => {
-          console.error(usage)
+          console.error(usageText)
           return 2
         }),
     )
     .with('server', async () => {
       if (port === undefined) {
-        console.error(usage)
+        console.error(usageText)
         return 2
       }
       return match(schemaPath)
@@ -122,13 +133,13 @@ export async function runCommand({
           reportStop({ deps: review.loadControl(port), port }),
         )
         .otherwise(() => {
-          console.error(usage)
+          console.error(usageText)
           return 2
         })
     })
     .with('layout', async () => {
       if (schemaPath === undefined) {
-        console.error(usage)
+        console.error(usageText)
         return 2
       }
       const deps = await loadDeps()
@@ -180,16 +191,20 @@ export async function runCommand({
         })
     })
     .with('bench', async () => {
+      if (bench === undefined) {
+        console.error(benchUnavailable)
+        return 2
+      }
       const refinePasses = parseRefinePasses(values['refine-passes'])
       if (refinePasses === undefined) {
-        console.error(usage)
+        console.error(usageText)
         return 2
       }
       const outDir = values.out ?? 'out'
       await runBench(await loadDeps(), {
-        fixturesRoot: 'fixtures',
+        fixturesRoot: bench.fixturesRoot,
         outDir,
-        allowedOutRoot: benchOutRoot,
+        allowedOutRoot: bench.outRoot,
         seed,
         only: values.only?.split(','),
         stabilityFixtures: values.stability
@@ -206,7 +221,7 @@ export async function runCommand({
       return 0
     })
     .otherwise(() => {
-      console.error(usage)
+      console.error(usageText)
       return 2
     })
 }
@@ -243,7 +258,7 @@ function reportOutcome({
   layoutCache,
   refusalTail,
 }: ReportOutcomeInput): OutcomeReport {
-  const relayoutCommand = `bun run ${command} ${schemaPath}${layoutCache ? ' --layout-cache' : ''} --relayout`
+  const relayoutCommand = `dbml-viewer ${command} ${schemaPath}${layoutCache ? ' --layout-cache' : ''} --relayout`
   const refuse = (message: string, exitCode: number): OutcomeReport => ({
     kind: 'refused',
     message: refusalTail === undefined ? message : `${message} ${refusalTail}`,

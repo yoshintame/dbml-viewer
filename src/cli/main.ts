@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 import { runCli } from './root'
 
 const exitCode = await runCli(process.argv.slice(2))

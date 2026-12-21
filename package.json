@@ -1,8 +1,23 @@
 {
-  "name": "dbml-viewer",
-  "private": true,
+  "name": "@yoshintame/dbml-viewer",
+  "version": "0.0.0-development",
+  "description": "Lay out DBML schemas as ER diagrams and review them in a local server",
+  "author": "Mikhail Ivanov <m.ivanov0427@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yoshintame/dbml-viewer.git"
+  },
   "type": "module",
-  "version": "0.0.1",
+  "bin": {
+    "dbml-viewer": "./src/cli/main.ts"
+  },
+  "files": [
+    "src",
+    "!src/profile-cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "imports": {
     "#package.json": "./package.json",
     "#src/*": "./src/*.ts"
@@ -17,11 +32,11 @@
     "test": "bun test",
     "env:encrypt": "dotenvx encrypt -f .env.* -fk .env",
     "env:decrypt": "dotenvx decrypt -f .env.* -fk .env",
-    "depscheck": "knip"
+    "depscheck": "knip",
+    "lint:package": "publint --strict"
   },
   "dependencies": {
     "@dbml/core": "^13.1.1",
-    "@dotenvx/dotenvx": "^1.71.0",
     "elkjs": "^0.12.2",
     "es-toolkit": "^1.54.0",
     "libavoid-js": "^0.5.0",
@@ -29,6 +44,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@dotenvx/dotenvx": "1.71.0",
     "@total-typescript/ts-reset": "0.6.1",
     "@tsconfig/bun": "1.0.10",
     "@tsconfig/strictest": "2.0.8",
@@ -39,6 +55,13 @@
     "oxfmt": "0.73.0",
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
+    "publint": "0.3.25",
+    "semantic-release": "25.0.9",
     "typescript": "6.0.3"
+  },
+  "release": {
+    "branches": [
+      "main"
+    ]
   }
 }
