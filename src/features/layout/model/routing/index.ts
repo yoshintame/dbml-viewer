@@ -9,4 +9,5 @@ export {
   routingConfig,
 } from './model'
 export { countSharedSegments } from './overlaps'
+export { getPortsByEdge, haveCommonPort } from './ports'
 export { simplifyPolyline } from './polyline'

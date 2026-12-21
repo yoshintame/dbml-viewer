@@ -15,6 +15,7 @@ import {
   type Table,
 } from '#src/features/schema/index'
 
+import { getBridges } from './bridges'
 import {
   DetailKind,
   type ElementDetails,
@@ -32,6 +33,7 @@ const style = {
   margin: 48,
   edgeColor: '#6b7a8c',
   edgeCornerRadius: 9,
+  hopRadius: 5,
   tableHeaderColor: '#316896',
   tableBorderColor: '#c5ced8',
   clusterStrokeColor: '#9aa5b1',
@@ -96,11 +98,23 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
       ? []
       : [renderTable({ table, rect, foreignKeyTargetsByField })]
   })
-  const edgesSvg = edges.flatMap((edge) => {
+  const hopsByEdge = getBridges({
+    schema,
+    edges,
+    hopRadius: style.hopRadius,
+    clearance: style.edgeCornerRadius + 2 * style.hopRadius,
+  })
+  const edgesSvg = edges.flatMap((edge, index) => {
     const ref = cardinalityByRef.get(edge.refId)
     if (ref === undefined) return []
+    const path = getRoundedPath({
+      points: edge.points,
+      radius: style.edgeCornerRadius,
+      hopsBySegment: hopsByEdge[index] ?? new Map(),
+      hopRadius: style.hopRadius,
+    })
     return [
-      `<path d="${getRoundedPath({ points: edge.points, radius: style.edgeCornerRadius })}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
+      `<path d="${path}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
     ]
   })
 

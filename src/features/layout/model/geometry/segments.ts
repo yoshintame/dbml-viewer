@@ -57,11 +57,11 @@ export function isCollinear(a: Point, b: Point, c: Point) {
   )
 }
 
-export function isHorizontal({ a, b }: Segment) {
+function isHorizontal({ a, b }: Segment) {
   return Math.abs(a.y - b.y) < geometryTolerance
 }
 
-export function isVertical({ a, b }: Segment) {
+function isVertical({ a, b }: Segment) {
   return Math.abs(a.x - b.x) < geometryTolerance
 }
 
@@ -69,8 +69,9 @@ export function isAxisAligned(segment: Segment) {
   return isHorizontal(segment) ? true : isVertical(segment)
 }
 
-interface AxisSegment {
+export interface AxisSegment {
   edgeIndex: number
+  segmentIndex: number
   fixed: number
   start: number
   end: number
@@ -80,11 +81,12 @@ export function getAxisSegments(segmentsByEdge: Segment[][]) {
   const horizontal: AxisSegment[] = []
   const vertical: AxisSegment[] = []
   segmentsByEdge.forEach((segments, edgeIndex) => {
-    for (const segment of segments) {
+    segments.forEach((segment, segmentIndex) => {
       const { a, b } = segment
       if (isHorizontal(segment))
         horizontal.push({
           edgeIndex,
+          segmentIndex,
           fixed: a.y,
           start: Math.min(a.x, b.x),
           end: Math.max(a.x, b.x),
@@ -92,11 +94,12 @@ export function getAxisSegments(segmentsByEdge: Segment[][]) {
       else if (isVertical(segment))
         vertical.push({
           edgeIndex,
+          segmentIndex,
           fixed: a.x,
           start: Math.min(a.y, b.y),
           end: Math.max(a.y, b.y),
         })
-    }
+    })
   })
   return { horizontal, vertical }
 }

@@ -1,18 +1,26 @@
 import { getSegmentLength, type Point } from '#src/features/layout/index'
 
+import type { Hop, HopsBySegment } from './bridges'
 import { formatNumber } from './format'
 
 interface GetRoundedPathInput {
   points: Point[]
   radius: number
+  hopsBySegment?: HopsBySegment
+  hopRadius?: number
 }
 
-export function getRoundedPath({ points, radius }: GetRoundedPathInput) {
+export function getRoundedPath({
+  points,
+  radius,
+  hopsBySegment = new Map(),
+  hopRadius = 0,
+}: GetRoundedPathInput) {
   const [first, ...rest] = points
   const last = rest.at(-1)
   if (first === undefined || last === undefined) return ''
 
-  const corners = points.slice(1, -1).flatMap((corner, index) => {
+  const corners = points.slice(1, -1).map((corner, index) => {
     const previous = points[index]
     const next = points[index + 2]
     if (previous === undefined || next === undefined) return []
@@ -32,10 +40,43 @@ export function getRoundedPath({ points, radius }: GetRoundedPathInput) {
       `Q ${formatPoint(corner)} ${formatPoint(exit)}`,
     ]
   })
+  const segments = points.slice(1).map((end, index) => {
+    const start = points[index] ?? end
+    const hops = getHopCommands({
+      start,
+      end,
+      hops: hopsBySegment.get(index) ?? [],
+      hopRadius,
+    })
+    return [...hops, ...(corners[index] ?? [])]
+  })
 
-  return [`M ${formatPoint(first)}`, ...corners, `L ${formatPoint(last)}`].join(
-    ' ',
-  )
+  return [
+    `M ${formatPoint(first)}`,
+    ...segments.flat(),
+    `L ${formatPoint(last)}`,
+  ].join(' ')
+}
+
+interface GetHopCommandsInput {
+  start: Point
+  end: Point
+  hops: Hop[]
+  hopRadius: number
+}
+
+function getHopCommands({ start, end, hops, hopRadius }: GetHopCommandsInput) {
+  const isForward = end.x >= start.x
+  const ordered = isForward ? hops : hops.toReversed()
+  return ordered.flatMap(({ low, high }) => {
+    const from = isForward ? low - hopRadius : high + hopRadius
+    const to = isForward ? high + hopRadius : low - hopRadius
+    const radiusX = (high - low) / 2 + hopRadius
+    return [
+      `L ${formatPoint({ x: from, y: start.y })}`,
+      `A ${formatNumber(radiusX)} ${formatNumber(hopRadius)} 0 0 ${isForward ? 1 : 0} ${formatPoint({ x: to, y: start.y })}`,
+    ]
+  })
 }
 
 interface MoveTowardsInput {

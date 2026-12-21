@@ -5,6 +5,8 @@ export {
   toDiagramFile,
 } from './model/diagram-file'
 export {
+  type AxisSegment,
+  getAxisSegments,
   getBounds,
   getClusterBoxes,
   getDiagramBounds,
@@ -75,7 +77,9 @@ export {
 } from './model/saved/index'
 export {
   countSharedSegments,
+  getPortsByEdge,
   getRouteLayout,
+  haveCommonPort,
   type RoutedEdge,
   routeManhattan,
   routingConfig,

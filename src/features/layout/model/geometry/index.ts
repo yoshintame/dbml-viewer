@@ -25,6 +25,7 @@ export {
   getTableWidth,
 } from './tables'
 export {
+  type AxisSegment,
   doesSegmentEnterRect,
   getAxisSegments,
   geometryTolerance,
@@ -32,8 +33,6 @@ export {
   getSegments,
   isAxisAligned,
   isCollinear,
-  isHorizontal,
   isSamePoint,
-  isVertical,
   type Segment,
 } from './segments'
