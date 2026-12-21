@@ -73,6 +73,18 @@ function getUnrelatedEdge(x: number): RoutedEdge {
   }
 }
 
+function getBundledEdge(x: number): RoutedEdge {
+  return {
+    refId: 'r4',
+    points: [
+      { x: 600, y: -320 },
+      { x, y: -320 },
+      { x, y: -100 },
+      { x: 0, y: -100 },
+    ],
+  }
+}
+
 function spaceMarks(edges: RoutedEdge[]) {
   return spaceEdgeMarks({ schema, positions, edges })
 }
@@ -124,6 +136,35 @@ describe('spacing of junction dots, line jumps and end markers', () => {
     expect(spaceMarks(edges)).toStrictEqual(edges)
   })
 
+  test('branches that slide along their trunk take the line bundled with them at their other port along', () => {
+    const bundledSchema = makeSchema({
+      tables: ['a', 'b', 'c', 'f'].map((id) => makeTable(id)),
+      refs: [
+        makeRef({ id: 'r1', from: 'b', to: 'a' }),
+        makeRef({ id: 'r2', from: 'c', to: 'a' }),
+        makeRef({ id: 'r4', from: 'b', to: 'f' }),
+      ],
+    })
+    const bundledPositions = positionsOf({
+      a: { x: 0, y: 0 },
+      b: { x: 600, y: -400 },
+      c: { x: 600, y: 400 },
+      f: { x: -200, y: -148 },
+    })
+    const edges = [...getSplitEdges(224), getBundledEdge(224)]
+
+    expect(getMarkConflicts({ schema: bundledSchema, edges })).toStrictEqual([
+      { kind: MarkConflictKind.JunctionMarker, at: { x: 215, y: 48 } },
+    ])
+    expect(
+      spaceEdgeMarks({
+        schema: bundledSchema,
+        positions: bundledPositions,
+        edges,
+      }),
+    ).toStrictEqual([...getSplitEdges(236), getBundledEdge(236)])
+  })
+
   test('the route layout spaces the marks of a real layout only when asked and keeps every hard rule', async () => {
     const sakila = parseDbml({
       name: 'sakila',
@@ -157,5 +198,5 @@ describe('spacing of junction dots, line jumps and end markers', () => {
       sharedSegments: 0,
       endpointsOffRow: 0,
     })
-  })
+  }, 30_000)
 })

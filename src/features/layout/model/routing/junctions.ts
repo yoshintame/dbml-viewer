@@ -1,5 +1,6 @@
 import {
   geometryTolerance,
+  getPointKey,
   getSegmentLength,
   type Point,
 } from '#src/features/layout/model/geometry/index'
@@ -68,10 +69,6 @@ export function getSplits({
       }
     })
   return [...splitsByKey.values()]
-}
-
-function getPointKey({ x, y }: Point) {
-  return `${Math.round(x)},${Math.round(y)}`
 }
 
 interface GetSplitInput {

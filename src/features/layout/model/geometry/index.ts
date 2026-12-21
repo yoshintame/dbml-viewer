@@ -30,10 +30,13 @@ export {
   getTableWidth,
 } from './tables'
 export {
+  Axis,
   type AxisSegment,
   doesSegmentEnterRect,
   getAxisSegments,
   geometryTolerance,
+  getPointKey,
+  getSegmentAxis,
   getSegmentLength,
   getSegments,
   isAxisAligned,

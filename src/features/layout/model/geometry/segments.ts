@@ -7,6 +7,11 @@ export interface Segment {
 
 export const geometryTolerance = 1
 
+export enum Axis {
+  Horizontal = 'horizontal',
+  Vertical = 'vertical',
+}
+
 export function getSegments(points: Point[]): Segment[] {
   return points.slice(1).flatMap((b, index) => {
     const a = points[index]
@@ -45,6 +50,10 @@ export function doesSegmentEnterRect(segment: Segment, rect: Rect) {
   return inside ? high - low > 1e-9 : false
 }
 
+export function getPointKey({ x, y }: Point) {
+  return `${Math.round(x)},${Math.round(y)}`
+}
+
 export function isSamePoint(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y) < geometryTolerance
 }
@@ -69,9 +78,16 @@ export function isAxisAligned(segment: Segment) {
   return isHorizontal(segment) ? true : isVertical(segment)
 }
 
+export function getSegmentAxis(segment: Segment) {
+  const horizontal = isHorizontal(segment)
+  if (horizontal === isVertical(segment)) return undefined
+  return horizontal ? Axis.Horizontal : Axis.Vertical
+}
+
 export interface AxisSegment {
   edgeIndex: number
   segmentIndex: number
+  axis: Axis
   fixed: number
   start: number
   end: number
@@ -87,6 +103,7 @@ export function getAxisSegments(segmentsByEdge: Segment[][]) {
         horizontal.push({
           edgeIndex,
           segmentIndex,
+          axis: Axis.Horizontal,
           fixed: a.y,
           start: Math.min(a.x, b.x),
           end: Math.max(a.x, b.x),
@@ -95,6 +112,7 @@ export function getAxisSegments(segmentsByEdge: Segment[][]) {
         vertical.push({
           edgeIndex,
           segmentIndex,
+          axis: Axis.Vertical,
           fixed: a.x,
           start: Math.min(a.y, b.y),
           end: Math.max(a.y, b.y),

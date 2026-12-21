@@ -3,6 +3,7 @@ import {
   getClusterBoxes,
   getDiagramBounds,
   getGroupBoxes,
+  getHops,
   getJunctions,
   getTableRects,
   type Positions,
@@ -22,7 +23,6 @@ import {
 } from '#src/features/schema/index'
 
 import { type Bracket, getBrackets } from './brackets'
-import { getBridges } from './bridges'
 import {
   DetailKind,
   type ElementDetails,
@@ -38,10 +38,9 @@ import { fitLabelText, fitRowText, textLayout } from './text-fit'
 const style = {
   margin: 48,
   edgeColor: '#6b7a8c',
-  edgeCornerRadius: edgeDrawing.cornerRadius,
-  hopRadius: edgeDrawing.hopRadius,
-  junctionRadius: edgeDrawing.junctionRadius,
-  markerLength: edgeDrawing.markerLength,
+  junctionRadius: 3.2,
+  markerSpread: 7,
+  oneMarkerInset: 7,
   bracketInset: 4,
   bracketTick: 3,
   tableHeaderColor: '#316896',
@@ -108,21 +107,15 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
       ? []
       : [renderTable({ table, rect, foreignKeyTargetsByField })]
   })
-  const hopsByEdge = getBridges({
-    schema,
-    edges,
-    hopRadius: style.hopRadius,
-    clearance: style.edgeCornerRadius + 2 * style.hopRadius,
-    bendRadius: style.edgeCornerRadius,
-  })
+  const hopsByEdge = getHops({ schema, edges })
   const edgesSvg = edges.flatMap((edge, index) => {
     const ref = cardinalityByRef.get(edge.refId)
     if (ref === undefined) return []
     const path = getRoundedPath({
       points: edge.points,
-      radius: style.edgeCornerRadius,
+      radius: edgeDrawing.cornerRadius,
       hopsBySegment: hopsByEdge[index] ?? new Map(),
-      hopRadius: style.hopRadius,
+      hopRadius: edgeDrawing.hopRadius,
     })
     return [
       `<path d="${path}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
@@ -170,10 +163,13 @@ function getMarkerId(cardinality: Cardinality) {
 
 function renderMarkers() {
   const common = `markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" viewBox="-16 -12 24 24" refX="0" refY="0" orient="auto-start-reverse" overflow="visible"`
+  const length = edgeDrawing.markerLength
+  const spread = style.markerSpread
+  const inset = style.oneMarkerInset
   return [
     '<defs>',
-    `<marker id="many" ${common}><path d="M -${style.markerLength} 0 L 0 -7 M -${style.markerLength} 0 L 0 0 M -${style.markerLength} 0 L 0 7" stroke="${style.edgeColor}" stroke-width="1.4" fill="none"/></marker>`,
-    `<marker id="one" ${common}><path d="M -7 -7 L -7 7" stroke="${style.edgeColor}" stroke-width="1.6" fill="none"/></marker>`,
+    `<marker id="many" ${common}><path d="M -${length} 0 L 0 -${spread} M -${length} 0 L 0 0 M -${length} 0 L 0 ${spread}" stroke="${style.edgeColor}" stroke-width="1.4" fill="none"/></marker>`,
+    `<marker id="one" ${common}><path d="M -${inset} -${spread} L -${inset} ${spread}" stroke="${style.edgeColor}" stroke-width="1.6" fill="none"/></marker>`,
     '</defs>',
   ].join('\n')
 }

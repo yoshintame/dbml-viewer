@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
 import {
+  getHops,
   getJunctions,
   getRouteLayout,
   getTableWidth,
@@ -14,7 +15,6 @@ import {
   renderSvg,
   renderVariantPage,
 } from '#src/features/render/index'
-import { getBridges } from '#src/features/render/model/bridges'
 import {
   escapeXmlAttribute,
   escapeXmlText,
@@ -345,7 +345,6 @@ describe('bridges at edge crossings', () => {
     ],
   })
   const hopRadius = 5
-  const clearance = 19
   const horizontal = {
     refId: 'r1',
     points: [
@@ -355,7 +354,7 @@ describe('bridges at edge crossings', () => {
   }
 
   function bridgesOf(edges: RoutedEdge[]) {
-    return getBridges({ schema, edges, hopRadius, clearance, bendRadius: 9 })
+    return getHops({ schema, edges })
   }
 
   test('the horizontal segment hops over the vertical one at the crossing', () => {
@@ -477,12 +476,9 @@ describe('bridges at edge crossings', () => {
           { x: 100 + turnAfter, y: 300 },
         ],
       }
-      return getBridges({
+      return getHops({
         schema: bundleSchema,
         edges: [horizontal, branch, vertical],
-        hopRadius,
-        clearance,
-        bendRadius: 9,
       })
     }
 

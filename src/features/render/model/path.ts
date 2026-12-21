@@ -1,6 +1,10 @@
-import { getSegmentLength, type Point } from '#src/features/layout/index'
+import {
+  getSegmentLength,
+  type Hop,
+  type HopsBySegment,
+  type Point,
+} from '#src/features/layout/index'
 
-import type { Hop, HopsBySegment } from './bridges'
 import { formatNumber } from './format'
 
 interface GetRoundedPathInput {

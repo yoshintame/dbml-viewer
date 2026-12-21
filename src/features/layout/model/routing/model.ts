@@ -49,7 +49,6 @@ export const routingConfig = {
 export const edgeDrawing = {
   cornerRadius: 9,
   hopRadius: 5,
-  junctionRadius: 3.2,
   markerLength: 13,
 } as const
 

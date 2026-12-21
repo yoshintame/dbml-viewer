@@ -11,6 +11,7 @@ export {
 export { countSharedSegments } from './overlaps'
 export { getPortsByEdge, haveCommonPort } from './ports'
 export { getCommonPrefix } from './prefix'
+export { getHops, type Hop, type HopsBySegment } from './hops'
 export { getJunctions } from './junctions'
 export { simplifyPolyline } from './polyline'
 export { reorderChannels } from './reorder'
