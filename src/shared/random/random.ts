@@ -34,3 +34,20 @@ export function hashString(value: string) {
     hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619)
   return hash >>> 0
 }
+
+export function hashText(value: string) {
+  let first = 0xdeadbeef
+  let second = 0x41c6ce57
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    first = Math.imul(first ^ code, 2654435761)
+    second = Math.imul(second ^ code, 1597334677)
+  }
+  first = Math.imul(first ^ (first >>> 16), 2246822507)
+  first ^= Math.imul(second ^ (second >>> 13), 3266489909)
+  second = Math.imul(second ^ (second >>> 16), 2246822507)
+  second ^= Math.imul(first ^ (first >>> 13), 3266489909)
+  return [second >>> 0, first >>> 0]
+    .map((part) => part.toString(16).padStart(8, '0'))
+    .join('')
+}

@@ -6,6 +6,7 @@ import {
 import {
   defaultRouteOptions,
   getRouteLayout,
+  type RoutedEdge,
   type RouteEdges,
   type RouteOptions,
 } from '#src/features/layout/model/routing/index'
@@ -164,6 +165,7 @@ export interface EvaluatePositionsJob {
 export interface PositionsScore {
   total: number
   metrics: Metrics
+  edges: RoutedEdge[]
 }
 
 interface EvaluatePositionsJobInput {
@@ -178,12 +180,12 @@ export function evaluatePositionsJob({
   const route = getRouteLayout({ routeEdges })
   return job.layouts.map((positions) =>
     measure('full.eval', () => {
-      const { score, metrics } = evaluateLayout({
+      const { score, metrics, edges } = evaluateLayout({
         schema: job.schema,
         positions,
         route,
       })
-      return { total: score.total, metrics }
+      return { total: score.total, metrics, edges }
     }),
   )
 }

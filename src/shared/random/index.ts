@@ -1,1 +1,1 @@
-export { createRandom, hashString, type Random } from './random'
+export { createRandom, hashString, hashText, type Random } from './random'

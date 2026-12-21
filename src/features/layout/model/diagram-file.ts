@@ -18,7 +18,7 @@ const boxSchema = z.object({
 })
 const refEndSchema = z.object({ table: z.string(), field: z.string() })
 
-export const diagramFileSchema = z.object({
+const diagramFileSchema = z.object({
   schema: z.string(),
   tables: z.array(boxSchema.extend({ id: z.string() })),
   groups: z.array(boxSchema.extend({ id: z.string(), name: z.string() })),

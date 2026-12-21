@@ -1,12 +1,10 @@
 export { inferClusters } from './model/analysis/index'
 export {
   type DiagramFile,
-  diagramFileSchema,
   parseDiagramFile,
   toDiagramFile,
 } from './model/diagram-file'
 export {
-  type ClusterBox,
   getBounds,
   getClusterBoxes,
   getDiagramBounds,
@@ -18,7 +16,6 @@ export {
   getTableHeight,
   getTableRects,
   getTableWidth,
-  type GroupBox,
   groupInsets,
   isAxisAligned,
   type Point,
@@ -28,7 +25,6 @@ export {
   tableGeometry,
 } from './model/geometry/index'
 export {
-  cheapScoreWeights,
   computeMetrics,
   type EvaluatedLayout,
   evaluateLayout,
@@ -36,7 +32,6 @@ export {
   scoreMetrics,
 } from './model/metrics/index'
 export {
-  columnSpacing,
   defaultOptimizerTuning,
   type Displacement,
   evaluatePositionsJob,
@@ -46,14 +41,12 @@ export {
   type FullCandidate,
   getDisplacement,
   getStateFromPositions,
-  innerSpacing,
   OffsetReading,
   optimizerConfig,
   type OptimizerTuning,
   parseRefinePasses,
   type PositionsScore,
   realizeState,
-  rootSpacing,
   runSeedJob,
   type SeedJob,
   type SeedResult,
@@ -64,6 +57,23 @@ export {
   pinnedConfig,
 } from './model/pinned/index'
 export {
+  countLayoutSteps,
+  getLayoutFilePath,
+  getLayoutSteps,
+  getPatchBase,
+  getSchemaFingerprint,
+  isNoopPlan,
+  type LayoutStep,
+  parseSavedLayout,
+  planLayoutUpdate,
+  resolveSchemaPath,
+  type SavedLayout,
+  type SavedLayoutRead,
+  type SavedLayoutWrite,
+  serializeSavedLayout,
+  toSavedLayout,
+} from './model/saved/index'
+export {
   countSharedSegments,
   getRouteLayout,
   type RoutedEdge,
@@ -72,10 +82,13 @@ export {
   simplifyPolyline,
 } from './model/routing/index'
 export { createInlinePool } from './operations/inline-pool'
-export { insertPinned, type PinnedInsertion } from './operations/insert-pinned'
+export { insertPinned } from './operations/insert-pinned'
 export {
   layoutDbmlFile,
   type LayoutFileDeps,
+  type LayoutFileOutcome,
+  LayoutStart,
+  type RoutedDiagram,
 } from './operations/layout-dbml-file'
 export { readDiagramPositions, saveDiagram } from './operations/diagram-file'
 export {

@@ -44,7 +44,7 @@ interface Probe {
   slides: Slide[]
 }
 
-export const tableClearance: Clearance = {
+const tableClearance: Clearance = {
   x: columnSpacing.columnGap,
   y: columnSpacing.tableGap,
 }
@@ -149,7 +149,7 @@ interface GetPinnedCandidatesInput {
   table: Table
 }
 
-export interface PinnedCandidates {
+interface PinnedCandidates {
   points: Point[]
   relaxedClusterFrame: boolean
   relaxedGroupFrame: boolean

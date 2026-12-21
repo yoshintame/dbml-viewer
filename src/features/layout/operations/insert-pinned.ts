@@ -10,7 +10,7 @@ import {
 import type { Schema } from '#src/features/schema/index'
 import type { EvaluationPool } from '#src/ports'
 
-export interface PinnedInsertion {
+interface PinnedInsertion {
   positions: Positions
   total: number
   metrics: Metrics

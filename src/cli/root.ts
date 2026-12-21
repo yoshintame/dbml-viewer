@@ -1,3 +1,5 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createElkStartLayouts } from '#src/adapters/elk/index'
@@ -16,12 +18,16 @@ const workerUrl = new URL('../worker/main.ts', import.meta.url)
 export const benchOutRoot = fileURLToPath(new URL('../../out', import.meta.url))
 
 export function runCli(argv: string[]) {
-  return runCommand({ argv, loadDeps: loadLayoutDeps, benchOutRoot }).catch(
-    (error: unknown) => {
-      console.error(error)
-      return 1
-    },
-  )
+  return runCommand({
+    argv,
+    loadDeps: loadLayoutDeps,
+    benchOutRoot,
+    layoutCacheDir: getLayoutCacheDir(),
+    cwd: process.cwd(),
+  }).catch((error: unknown) => {
+    console.error(error)
+    return 1
+  })
 }
 
 async function loadLayoutDeps(): Promise<LayoutFileDeps> {
@@ -34,4 +40,11 @@ async function loadLayoutDeps(): Promise<LayoutFileDeps> {
       : createInlinePool(router.routeEdges),
     store: createFsDiagramStore(),
   }
+}
+
+function getLayoutCacheDir() {
+  return join(
+    process.env['XDG_CACHE_HOME'] ?? join(homedir(), '.cache'),
+    'dbml-viewer',
+  )
 }

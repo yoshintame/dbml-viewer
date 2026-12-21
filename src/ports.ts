@@ -6,6 +6,9 @@ import type {
   Positions,
   PositionsScore,
   RoutedEdge,
+  SavedLayout,
+  SavedLayoutRead,
+  SavedLayoutWrite,
   SeedJob,
   SeedResult,
 } from '#src/features/layout/index'
@@ -42,6 +45,11 @@ export interface DiagramStore {
     path: string
     diagram: DiagramFile
   }) => Promise<void>
+  readSavedLayout: (path: string) => Promise<SavedLayoutRead>
+  writeSavedLayout: (request: {
+    path: string
+    layout: SavedLayout
+  }) => Promise<SavedLayoutWrite>
   writeSvg: (request: { path: string; svg: string }) => Promise<void>
 }
 
