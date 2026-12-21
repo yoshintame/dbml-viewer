@@ -37,11 +37,20 @@ export interface RouterSpikes {
   }) => string
 }
 
-export function createRouterSpikes(avoid: Avoid) {
+interface CreateRouterSpikesInput {
+  avoid: Avoid
+  nativeBinaryPath: string
+}
+
+export function createRouterSpikes({
+  avoid,
+  nativeBinaryPath,
+}: CreateRouterSpikesInput) {
   return {
     getRoutingScene,
     serializeRoutingScene,
-    compareRouting: (request) => compareRouting({ ...request, avoid }),
+    compareRouting: (request) =>
+      compareRouting({ ...request, avoid, nativeBinaryPath }),
     auditRouterOptions: (request) => auditRouterOptions({ ...request, avoid }),
     measureRouterSession: (request) =>
       measureRouterSession({ ...request, avoid }),
