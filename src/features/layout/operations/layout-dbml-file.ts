@@ -34,6 +34,7 @@ export enum LayoutStart {
 
 interface LayoutDbmlFileInput {
   schemaPath: AbsolutePath
+  source?: string
   cacheDir: string | undefined
   seed: number
   relayout: boolean
@@ -44,7 +45,7 @@ interface LayoutFileReport {
   outcome: LayoutFileOutcome
 }
 
-export interface RoutedDiagram {
+interface RoutedDiagram {
   schema: Schema
   positions: Positions
   edges: RoutedEdge[]
@@ -67,13 +68,14 @@ export type LayoutFileOutcome =
 
 export async function layoutDbmlFile(
   deps: LayoutFileDeps,
-  { schemaPath, cacheDir, seed, relayout }: LayoutDbmlFileInput,
+  { schemaPath, source, cacheDir, seed, relayout }: LayoutDbmlFileInput,
 ): Promise<LayoutFileReport> {
   const layoutPath = getLayoutFilePath({ schemaPath, cacheDir })
   return {
     layoutPath,
     outcome: await layoutSchemaFile(deps, {
       schemaPath,
+      source: source ?? (await deps.store.readSchemaSource(schemaPath)),
       layoutPath,
       seed,
       relayout,
@@ -83,6 +85,7 @@ export async function layoutDbmlFile(
 
 interface LayoutSchemaFileInput {
   schemaPath: AbsolutePath
+  source: string
   layoutPath: string
   seed: number
   relayout: boolean
@@ -90,12 +93,9 @@ interface LayoutSchemaFileInput {
 
 async function layoutSchemaFile(
   deps: LayoutFileDeps,
-  { schemaPath, layoutPath, seed, relayout }: LayoutSchemaFileInput,
+  { schemaPath, source, layoutPath, seed, relayout }: LayoutSchemaFileInput,
 ): Promise<LayoutFileOutcome> {
-  const schema = parseDbml({
-    name: getSchemaName(schemaPath),
-    source: await deps.store.readSchemaSource(schemaPath),
-  })
+  const schema = parseDbml({ name: getSchemaName(schemaPath), source })
   const read = await deps.store.readSavedLayout(layoutPath)
 
   return match({ read, relayout })

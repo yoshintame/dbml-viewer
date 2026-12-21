@@ -1,8 +1,15 @@
 import { base, ignorePatterns, strict } from '@yoshintame/ox-config/oxlint'
 import { defineConfig, type DummyRuleMap } from 'oxlint'
 
-export const featureModules = ['bench', 'layout', 'profile', 'render', 'schema']
-export const runtimes = ['cli', 'profile-cli', 'worker']
+export const featureModules = [
+  'bench',
+  'layout',
+  'profile',
+  'render',
+  'review',
+  'schema',
+]
+export const runtimes = ['cli', 'profile-cli', 'server', 'worker']
 
 const outOfFolder = {
   regex: '(^|/)\\.\\.(/|$)',
@@ -31,6 +38,12 @@ const ports = {
 const operations = {
   group: ['#src/features/*/operations/**'],
   message: 'model does not import operations: move shared code to model.',
+}
+
+const nodeBuiltins = {
+  group: ['node:*', 'node:*/**', 'bun', 'bun:*'],
+  message:
+    'ui code runs in the browser: it imports only model code that needs no Node or Bun API.',
 }
 
 interface GetModuleIndexOnlyInput {
@@ -99,6 +112,18 @@ export default defineConfig({
           getModuleIndexOnly({ ownModule: module, ownSegments: ['model'] }),
           adapters,
           runtimeCode,
+        ),
+      },
+      {
+        files: [`src/features/${module}/ui/**`],
+        rules: restrictImports(
+          outOfFolder,
+          getModuleIndexOnly({ ownModule: module, ownSegments: ['model'] }),
+          adapters,
+          runtimeCode,
+          ports,
+          operations,
+          nodeBuiltins,
         ),
       },
       {

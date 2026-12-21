@@ -1,5 +1,3 @@
-import { lstat } from 'node:fs/promises'
-
 import { match } from 'ts-pattern'
 
 import {
@@ -10,6 +8,7 @@ import {
 import type { DiagramStore } from '#src/ports'
 
 import { writeFileAtomically } from './atomic-write'
+import { getOptionalLinkStats } from './optional-read'
 
 export function createFsDiagramStore() {
   return {
@@ -55,13 +54,7 @@ type LayoutPathEntry =
   | { kind: 'unsafe'; reason: string }
 
 async function inspectLayoutPath(path: string): Promise<LayoutPathEntry> {
-  const stats = await lstat(path).catch((error: unknown) =>
-    match(error)
-      .with({ code: 'ENOENT' }, () => undefined)
-      .otherwise(() => {
-        throw error
-      }),
-  )
+  const stats = await getOptionalLinkStats(path)
   if (stats === undefined) return { kind: 'missing' }
 
   return match({ isLink: stats.isSymbolicLink(), isFile: stats.isFile() })

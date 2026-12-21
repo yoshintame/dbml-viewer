@@ -17,6 +17,17 @@ import type {
   ProfileOptions,
   ProfileRun,
 } from '#src/features/profile/index'
+import type {
+  RegisterRequest,
+  RegistryRead,
+  ReviewEntry,
+  ReviewEvent,
+  SchemaFile,
+  SecretsRead,
+  ServerHealth,
+  ServerReply,
+  UpdateResponse,
+} from '#src/features/review/index'
 import type { Schema } from '#src/features/schema/index'
 
 export interface EdgeRouter {
@@ -72,4 +83,43 @@ export interface ProfileRuns {
     summary: string
   }) => Promise<void>
   writeReport: (request: { name: string; report: string }) => Promise<string>
+}
+
+export interface ReviewStore {
+  readRegistry: () => Promise<RegistryRead>
+  writeRegistry: (entries: ReviewEntry[]) => Promise<void>
+  backUpRegistry: (suffix: string) => Promise<string>
+  listRegistryBackups: () => Promise<string[]>
+  readDiagram: (id: string) => Promise<string | undefined>
+  writeDiagram: (request: { id: string; svg: string }) => Promise<void>
+}
+
+export interface SchemaSources {
+  inspect: (path: string) => Promise<SchemaFile>
+  read: (path: string) => Promise<string | undefined>
+}
+
+export interface SchemaWatch {
+  watch: (request: { id: string; path: string }) => void
+}
+
+export interface ReviewEvents {
+  publish: (request: { id: string; event: ReviewEvent }) => void
+}
+
+export interface ReviewServer {
+  health: (nonce: string) => Promise<ServerHealth>
+  register: (request: {
+    token: string
+    schema: RegisterRequest
+  }) => Promise<ServerReply<UpdateResponse>>
+  shutdown: (token: string) => Promise<ServerReply<undefined>>
+}
+
+export interface ServerProcess {
+  start: () => void
+}
+
+export interface ServerSecretsStore {
+  read: () => Promise<SecretsRead>
 }

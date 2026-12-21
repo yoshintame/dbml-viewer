@@ -4,13 +4,16 @@
   "type": "module",
   "version": "0.0.1",
   "imports": {
+    "#package.json": "./package.json",
     "#src/*": "./src/*.ts"
   },
   "scripts": {
     "bench": "bun run src/cli/main.ts bench",
     "layout": "bun run src/cli/main.ts layout",
+    "open": "bun run src/cli/main.ts open",
+    "serve": "bun run src/server/main.ts",
     "profile": "bun run src/profile-cli/main.ts",
-    "typecheck": "tsc --noEmit --project tsconfig.json",
+    "typecheck": "tsc --noEmit --project tsconfig.json && tsc --noEmit --project src/features/review/ui/tsconfig.json",
     "test": "bun test",
     "env:encrypt": "dotenvx encrypt -f .env.* -fk .env",
     "env:decrypt": "dotenvx decrypt -f .env.* -fk .env",

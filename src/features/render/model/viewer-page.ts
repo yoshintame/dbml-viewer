@@ -25,11 +25,18 @@ export function renderSchemaPage({
   })
 }
 
+interface ViewerPageSlots {
+  styles: string[]
+  scripts: string[]
+  markup: string
+}
+
 interface RenderViewerPageInput {
   title: string
   svg: string
   label: string
   backHref?: string
+  slots?: Partial<ViewerPageSlots>
 }
 
 export function renderViewerPage({
@@ -37,11 +44,24 @@ export function renderViewerPage({
   svg,
   label,
   backHref,
+  slots = {},
 }: RenderViewerPageInput) {
+  const { styles = [], scripts = [], markup = '' } = slots
   const backLink =
     backHref === undefined
       ? ''
       : ` · <a href="${escapeXmlAttribute(backHref)}">back</a>`
+  const stylesheets = styles
+    .map(
+      (href) => `<link rel="stylesheet" href="${escapeXmlAttribute(href)}">\n`,
+    )
+    .join('')
+  const moduleScripts = scripts
+    .map(
+      (src) =>
+        `<script type="module" src="${escapeXmlAttribute(src)}"></script>\n`,
+    )
+    .join('')
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -64,7 +84,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fafbfc; fon
 #tooltip .tip-flag { padding: 1px 6px; border-radius: 4px; background: #eef2f6; color: #33475b; overflow-wrap: anywhere; }
 #tooltip .tip-note { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
-</head>
+${stylesheets}</head>
 <body>
 <div id="stage">
 ${svg}
@@ -74,7 +94,7 @@ ${svg}
 <script>
 ${viewerScript}
 </script>
-</body>
+${markup}${moduleScripts}</body>
 </html>
 `
 }

@@ -59,6 +59,7 @@ export {
   pinnedConfig,
 } from './model/pinned/index'
 export {
+  type AbsolutePath,
   countLayoutSteps,
   getLayoutFilePath,
   getLayoutSteps,
@@ -94,7 +95,6 @@ export {
   type LayoutFileDeps,
   type LayoutFileOutcome,
   LayoutStart,
-  type RoutedDiagram,
 } from './operations/layout-dbml-file'
 export { readDiagramPositions, saveDiagram } from './operations/diagram-file'
 export {
