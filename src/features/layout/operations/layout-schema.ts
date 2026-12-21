@@ -91,7 +91,10 @@ export async function layoutSchema(
 ): Promise<OptimizeResult> {
   const startedAt = performance.now()
   const tuning = { ...defaultOptimizerTuning, ...tuningOverrides }
-  const routeOptions = { nudgedFallback: !tuning.finalNudgeOnly }
+  const routeOptions = {
+    nudgedFallback: !tuning.finalNudgeOnly,
+    markSpacing: !tuning.finalNudgeOnly,
+  }
   const schema = autoClusters
     ? {
         ...input,

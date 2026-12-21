@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
 import {
+  getJunctions,
   getRouteLayout,
   getTableWidth,
   type RoutedEdge,
@@ -18,7 +19,6 @@ import {
   escapeXmlAttribute,
   escapeXmlText,
 } from '#src/features/render/model/escape'
-import { getJunctions } from '#src/features/render/model/junctions'
 import {
   estimateTextWidth,
   fitRowText,
@@ -600,7 +600,7 @@ describe('junction dots where edges with a common port split', () => {
   ]
 
   function junctionsOf(edges: RoutedEdge[]) {
-    return getJunctions({ schema, edges, cornerRadius: 9 })
+    return getJunctions({ schema, edges })
   }
 
   test('a branch leaving the trunk gets one dot where the lines separate', () => {
@@ -718,12 +718,8 @@ describe('junction dots on a routed schema', () => {
         .map(({ id }) => id),
     )
     const staffEdges = edges.filter(({ refId }) => staffRefIds.has(refId))
-    const staffJunctions = getJunctions({
-      schema,
-      edges: staffEdges,
-      cornerRadius: 9,
-    })
-    const junctions = getJunctions({ schema, edges, cornerRadius: 9 })
+    const staffJunctions = getJunctions({ schema, edges: staffEdges })
+    const junctions = getJunctions({ schema, edges })
 
     expect(staffEdges.length).toBe(2)
     expect(staffJunctions.length).toBe(1)

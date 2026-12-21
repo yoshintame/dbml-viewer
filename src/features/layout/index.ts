@@ -81,7 +81,8 @@ export {
 } from './model/saved/index'
 export {
   countSharedSegments,
-  getCommonPrefix,
+  edgeDrawing,
+  getJunctions,
   getPortsByEdge,
   getRouteLayout,
   haveCommonPort,
@@ -90,6 +91,7 @@ export {
   routeManhattan,
   routingConfig,
   simplifyPolyline,
+  spaceEdgeMarks,
 } from './model/routing/index'
 export { createInlinePool } from './operations/inline-pool'
 export { insertPinned } from './operations/insert-pinned'

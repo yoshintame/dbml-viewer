@@ -20,15 +20,15 @@ import { getCommonPrefix } from './prefix'
 
 const maxSwapPasses = 4
 const maxChannelSpacing = 1.5 * routingConfig.idealNudgingDistance
-const minJogLength = routingConfig.idealNudgingDistance / 2
+export const minJogLength = routingConfig.idealNudgingDistance / 2
 const portZoneHalfHeight = 8
 
-enum Axis {
+export enum Axis {
   Horizontal = 'horizontal',
   Vertical = 'vertical',
 }
 
-interface ChannelSegment extends AxisSegment {
+export interface ChannelSegment extends AxisSegment {
   axis: Axis
 }
 
@@ -55,19 +55,7 @@ export function reorderChannels({
   positions,
   edges,
 }: ReorderChannelsInput): RoutedEdge[] {
-  const portsByEdge = getPortsByEdge({ schema, edges })
-  const context = {
-    rects: [...getTableRects({ schema, positions }).values()],
-    portsByEdge,
-    bundledByEdge: portsByEdge.map(
-      (ports) =>
-        new Set(
-          portsByEdge.flatMap((others, otherIndex) =>
-            haveCommonPort(ports, others) ? [otherIndex] : [],
-          ),
-        ),
-    ),
-  }
+  const context = getSwapContext({ schema, positions, edges })
   let current = edges
   let changedBoxes: Box[] | undefined
   for (let pass = 0; pass < maxSwapPasses; pass += 1) {
@@ -79,13 +67,33 @@ export function reorderChannels({
   return current
 }
 
-interface SwapContext {
+export interface SwapContext {
   rects: Rect[]
   portsByEdge: string[][]
   bundledByEdge: Set<number>[]
 }
 
-interface RouteState {
+export function getSwapContext({
+  schema,
+  positions,
+  edges,
+}: ReorderChannelsInput): SwapContext {
+  const portsByEdge = getPortsByEdge({ schema, edges })
+  return {
+    rects: [...getTableRects({ schema, positions }).values()],
+    portsByEdge,
+    bundledByEdge: portsByEdge.map(
+      (ports) =>
+        new Set(
+          portsByEdge.flatMap((others, otherIndex) =>
+            haveCommonPort(ports, others) ? [otherIndex] : [],
+          ),
+        ),
+    ),
+  }
+}
+
+export interface RouteState {
   pointsByEdge: Point[][]
   segmentsByEdge: Segment[][]
   arcsByEdge: number[][]
@@ -98,7 +106,7 @@ interface PortZone {
   end: number
 }
 
-interface Box {
+export interface Box {
   minX: number
   maxX: number
   minY: number
@@ -161,7 +169,7 @@ function runSwapPass({ context, edges, changedBoxes }: RunSwapPassInput) {
   }
 }
 
-function getRouteState(pointsByEdge: Point[][]): RouteState {
+export function getRouteState(pointsByEdge: Point[][]): RouteState {
   return {
     pointsByEdge,
     segmentsByEdge: pointsByEdge.map((points) => getSegments(points)),
@@ -176,7 +184,7 @@ interface GetMovedStateInput {
   movedByEdge: Map<number, Point[]>
 }
 
-function getMovedState({ state, movedByEdge }: GetMovedStateInput) {
+export function getMovedState({ state, movedByEdge }: GetMovedStateInput) {
   const moved = getRouteState([...movedByEdge.values()])
   const indexes = [...movedByEdge.keys()]
   const replace = <T>(items: T[], replacements: T[]) =>
@@ -215,7 +223,10 @@ function getReachBox(points: Point[]): Box {
   }
 }
 
-function doBoxesOverlap(first: Box | undefined, second: Box | undefined) {
+export function doBoxesOverlap(
+  first: Box | undefined,
+  second: Box | undefined,
+) {
   if (first === undefined) return false
   if (second === undefined) return false
   return Math.max(first.minX - second.maxX, second.minX - first.maxX) <= 0
@@ -386,22 +397,25 @@ function getSwappedPoints({ edges, candidate }: GetSwappedPointsInput) {
     if (moved === undefined) return undefined
     movedByEdge.set(segment.edgeIndex, moved)
   }
-  const keepsShape = [...movedByEdge.values()].every((points) =>
-    [
-      simplifyPolyline(points).length === points.length,
-      getSegments(points).every((segment) => isAxisAligned(segment)),
-    ].every(Boolean),
-  )
-  return keepsShape ? movedByEdge : undefined
+  return [...movedByEdge.values()].every((points) => keepsShape(points))
+    ? movedByEdge
+    : undefined
+}
+
+export function keepsShape(points: Point[]) {
+  return [
+    simplifyPolyline(points).length === points.length,
+    getSegments(points).every((segment) => isAxisAligned(segment)),
+  ].every(Boolean)
 }
 
 interface MoveSegmentInput {
   points: Point[]
-  segment: ChannelSegment
+  segment: Pick<ChannelSegment, 'axis' | 'segmentIndex'>
   to: number
 }
 
-function moveSegment({ points, segment, to }: MoveSegmentInput) {
+export function moveSegment({ points, segment, to }: MoveSegmentInput) {
   const index = segment.segmentIndex
   const moved = points.map((point, pointIndex) =>
     [index, index + 1].includes(pointIndex)
@@ -432,7 +446,7 @@ function moveSegment({ points, segment, to }: MoveSegmentInput) {
   return keepsNeighbours ? moved : undefined
 }
 
-interface ChangedSegment {
+export interface ChangedSegment {
   edgeIndex: number
   segmentIndex: number
 }
@@ -475,7 +489,7 @@ interface GetSwapCostInput {
   changed: ChangedSegment[]
 }
 
-function getSwapCost({ context, state, changed }: GetSwapCostInput) {
+export function getSwapCost({ context, state, changed }: GetSwapCostInput) {
   const { segmentsByEdge, zonesByEdge, boxesByEdge } = state
   const crossingPoints = new Set<string>()
   const trunkLengthByKey = new Map<string, number>()
@@ -609,7 +623,7 @@ function getTrunkLength({ state, ends }: GetTrunkLengthInput) {
   return getCommonPrefix({ first, second })?.length ?? 0
 }
 
-function getSegmentBox({ a, b }: Segment): Box {
+export function getSegmentBox({ a, b }: Segment): Box {
   return {
     minX: Math.min(a.x, b.x),
     maxX: Math.max(a.x, b.x),

@@ -19,10 +19,12 @@ export type RouteLayout = (input: RouteLayoutInput) => RoutedEdge[]
 
 export interface RouteOptions {
   nudgedFallback: boolean
+  markSpacing: boolean
 }
 
 export const defaultRouteOptions: RouteOptions = {
   nudgedFallback: true,
+  markSpacing: true,
 }
 
 interface RouteEdgesInput extends RouteLayoutInput, RouteOptions {
@@ -47,6 +49,7 @@ export function getRouteLayout({
       schema,
       positions,
       nudgedFallback: options.nudgedFallback,
+      markSpacing: options.markSpacing,
       anchors,
     })
 }
@@ -62,3 +65,16 @@ export const routingConfig = {
   sharedPathPenalty: 200,
   stubLength: 24,
 }
+
+export const edgeDrawing = {
+  cornerRadius: 9,
+  hopRadius: 5,
+  junctionRadius: 3.2,
+  markerLength: 13,
+} as const
+
+export const markSpacing = {
+  junctionToMarker: edgeDrawing.markerLength,
+  junctionToCrossing: 3 * edgeDrawing.hopRadius,
+  crossingToMarker: 3 * edgeDrawing.hopRadius,
+} as const

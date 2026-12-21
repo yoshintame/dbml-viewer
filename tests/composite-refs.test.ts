@@ -9,6 +9,7 @@ import {
   type EvaluatePositionsJob,
   getEndAnchors,
   getEndOffset,
+  getJunctions,
   getLayoutSteps,
   getPortsByEdge,
   getRouteLayout,
@@ -26,7 +27,6 @@ import {
   toSavedLayout,
 } from '#src/features/layout/index'
 import { renderSvg } from '#src/features/render/index'
-import { getJunctions } from '#src/features/render/model/junctions'
 import { parseDbml, type Schema } from '#src/features/schema/index'
 
 import { positionsOf } from './support'
@@ -170,11 +170,7 @@ describe('routing composite refs', () => {
     })
     for (const single of edges.slice(0, 2))
       expect(
-        getJunctions({
-          schema,
-          edges: [single, composite ?? missing()],
-          cornerRadius: 9,
-        }),
+        getJunctions({ schema, edges: [single, composite ?? missing()] }),
       ).toStrictEqual([])
   }, 30_000)
 })

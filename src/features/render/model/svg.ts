@@ -1,7 +1,9 @@
 import {
+  edgeDrawing,
   getClusterBoxes,
   getDiagramBounds,
   getGroupBoxes,
+  getJunctions,
   getTableRects,
   type Positions,
   type Rect,
@@ -30,16 +32,16 @@ import {
 } from './details'
 import { escapeXmlAttribute, escapeXmlText } from './escape'
 import { formatNumber } from './format'
-import { getJunctions } from './junctions'
 import { getRoundedPath } from './path'
 import { fitLabelText, fitRowText, textLayout } from './text-fit'
 
 const style = {
   margin: 48,
   edgeColor: '#6b7a8c',
-  edgeCornerRadius: 9,
-  hopRadius: 5,
-  junctionRadius: 3.2,
+  edgeCornerRadius: edgeDrawing.cornerRadius,
+  hopRadius: edgeDrawing.hopRadius,
+  junctionRadius: edgeDrawing.junctionRadius,
+  markerLength: edgeDrawing.markerLength,
   bracketInset: 4,
   bracketTick: 3,
   tableHeaderColor: '#316896',
@@ -129,11 +131,7 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
   const bracketsSvg = getBrackets({ schema, edges, rectsByTable }).map(
     (bracket) => renderBracket(bracket),
   )
-  const junctionsSvg = getJunctions({
-    schema,
-    edges,
-    cornerRadius: style.edgeCornerRadius,
-  }).map(
+  const junctionsSvg = getJunctions({ schema, edges }).map(
     ({ x, y }) =>
       `<circle class="junction" cx="${formatNumber(x)}" cy="${formatNumber(y)}" r="${style.junctionRadius}" fill="${style.edgeColor}"/>`,
   )
@@ -174,7 +172,7 @@ function renderMarkers() {
   const common = `markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" viewBox="-16 -12 24 24" refX="0" refY="0" orient="auto-start-reverse" overflow="visible"`
   return [
     '<defs>',
-    `<marker id="many" ${common}><path d="M -13 0 L 0 -7 M -13 0 L 0 0 M -13 0 L 0 7" stroke="${style.edgeColor}" stroke-width="1.4" fill="none"/></marker>`,
+    `<marker id="many" ${common}><path d="M -${style.markerLength} 0 L 0 -7 M -${style.markerLength} 0 L 0 0 M -${style.markerLength} 0 L 0 7" stroke="${style.edgeColor}" stroke-width="1.4" fill="none"/></marker>`,
     `<marker id="one" ${common}><path d="M -7 -7 L -7 7" stroke="${style.edgeColor}" stroke-width="1.6" fill="none"/></marker>`,
     '</defs>',
   ].join('\n')
