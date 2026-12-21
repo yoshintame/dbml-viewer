@@ -115,15 +115,13 @@ export async function writeSchemaOutputs({
 interface WriteMetricsReportInput {
   outDir: string
   schemaResults: SchemaResult[]
-  holaPath: string | undefined
 }
 
 export async function writeMetricsReport({
   outDir,
   schemaResults,
-  holaPath,
 }: WriteMetricsReportInput) {
-  const notes = getMetricsNotes({ schemaResults, holaPath })
+  const notes = getMetricsNotes(schemaResults)
   const tables = [
     getMetricsTable(schemaResults),
     getRoutingTable(schemaResults),
@@ -157,12 +155,7 @@ export async function writeMetricsReport({
   )
 }
 
-interface GetMetricsNotesInput {
-  schemaResults: SchemaResult[]
-  holaPath: string | undefined
-}
-
-function getMetricsNotes({ schemaResults, holaPath }: GetMetricsNotesInput) {
+function getMetricsNotes(schemaResults: SchemaResult[]) {
   const routingCalls = schemaResults.flatMap(({ schema, labelled }) =>
     labelled.flatMap(({ result }) =>
       result.routingMs.map((ms) => ({ ms, refs: schema.refs.length })),
@@ -176,9 +169,6 @@ function getMetricsNotes({ schemaResults, holaPath }: GetMetricsNotesInput) {
     'Score: weighted sum, lower is better (weights in src/metrics/score.ts).',
     'Stability: prev = optimizer re-layout of the edited schema from the base layout; fresh = re-layout of the edited schema from scratch with the same seed; seed+1 = the unedited schema laid out with the next seed, i.e. the displacement caused by the seed alone.',
     `libavoid: ${routingCalls.length} routing calls, mean ${(totalRoutingMs / Math.max(1, routingCalls.length)).toFixed(1)} ms per call, ${(totalRoutingMs / Math.max(1, totalRoutes)).toFixed(3)} ms per route.`,
-    holaPath === undefined
-      ? 'HOLA: not available (no binary configured).'
-      : `HOLA binary: ${holaPath}`,
   ]
 }
 

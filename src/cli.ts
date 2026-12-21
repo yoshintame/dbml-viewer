@@ -21,7 +21,7 @@ import { parseDbml } from '#src/schema/index'
 
 const usage = `Usage:
   bun run src/cli.ts layout <schema.dbml> [--prev layout.json] [--seed N] [--svg out.svg] -o layout.json
-  bun run src/cli.ts bench [--only a,b] [--hola /path/to/hola-cli|none] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
+  bun run src/cli.ts bench [--only a,b] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
 
 if (import.meta.main) {
   const exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {
@@ -41,7 +41,6 @@ async function main(argv: string[]) {
       seed: { type: 'string', default: '1' },
       svg: { type: 'string' },
       only: { type: 'string' },
-      hola: { type: 'string' },
       stability: { type: 'string', default: 'sakila,northwind' },
       scale: { type: 'string', default: '1' },
       'refine-passes': {
@@ -120,12 +119,6 @@ async function main(argv: string[]) {
         avoid: await loadAvoid(),
         seed,
         only: values.only?.split(','),
-        holaPath:
-          values.hola === 'none'
-            ? undefined
-            : (values.hola ??
-              process.env['HOLA_CLI'] ??
-              (await findLocalHola())),
         stabilityFixtures: values.stability
           .split(',')
           .filter((name) => name.length > 0),
@@ -143,9 +136,4 @@ async function main(argv: string[]) {
       console.error(usage)
       return 2
     })
-}
-
-async function findLocalHola() {
-  const localPath = '.cache/hola/hola-cli'
-  return (await Bun.file(localPath).exists()) ? localPath : undefined
 }

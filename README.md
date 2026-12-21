@@ -9,7 +9,6 @@ The prototype has no UI. It produces static SVGs, blind comparison pages and met
 ```sh
 mise install
 bun install
-bun run hola:build      # optional: builds the HOLA baseline into .cache/hola (needs clang++ and network)
 bun run bench           # every fixture x every variant -> out/
 bun run src/cli.ts layout fixtures/public/sakila.dbml -o sakila.json --svg sakila.svg
 bun run src/cli.ts layout edited.dbml --prev sakila.json -o edited.json
@@ -17,7 +16,7 @@ bun run test
 bun run typecheck
 ```
 
-`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`, the public fixtures with TableGroups; pass private fixtures here by name), `--scale 0.5` scales optimizer iterations, `--refine-passes 1` caps the refinement passes, `--hola <path>` overrides the HOLA binary (also `HOLA_CLI`; `.cache/hola/hola-cli` is picked up automatically; `--hola none` skips it), `-o <dir>` writes somewhere other than `out/`. The directory is wiped first, so the bench refuses any directory outside `out/` that is neither new nor empty and has no `.dbml-viewer-bench` marker from an earlier bench run; "inside `out/`" is decided on real paths, so a symlink under `out/` that points elsewhere does not count. `--refine-passes` takes a whole number of 0 or more and also caps the stability scenarios.
+`bench` options: `--only a,b` limits fixtures, `--stability a,b` chooses the fixtures that get the edit scenarios (default `sakila,northwind`, the public fixtures with TableGroups; pass private fixtures here by name), `--scale 0.5` scales optimizer iterations, `--refine-passes 1` caps the refinement passes, `-o <dir>` writes somewhere other than `out/`. The directory is wiped first, so the bench refuses any directory outside `out/` that is neither new nor empty and has no `.dbml-viewer-bench` marker from an earlier bench run; "inside `out/`" is decided on real paths, so a symlink under `out/` that points elsewhere does not count. `--refine-passes` takes a whole number of 0 or more and also caps the stability scenarios.
 
 Bench output, all under the gitignored `out/`:
 
@@ -32,7 +31,7 @@ Bench output, all under the gitignored `out/`:
 
 The layout JSON holds table rectangles, TableGroup boxes, the inferred auto-clusters with their members and boxes, and the routed polyline of every ref (`{ schema, tables[], groups[], clusters[{ id, name, groupId?, tableIds, x, y, width, height }], edges[{ refId, source, target, points[] }] }`). Only the `optimizer` variant has clusters.
 
-Bench variants: `hand` (when a `.dbdiagram` exists), `elk-layered`, `elk-stress`, `hola` (compacted, see below), `optimizer` (with auto-clusters) and `optimizer-flat` (without). Variant names appear only in the keys files.
+Bench variants: `hand` (when a `.dbdiagram` exists), `elk-layered`, `elk-stress`, `optimizer` (with auto-clusters) and `optimizer-flat` (without). Variant names appear only in the keys files.
 
 ### Profiling
 
@@ -68,7 +67,7 @@ bun run profile hierarchical magento --seeds 1                                  
 | `src/metrics` | `evaluateLayout` routes a layout, computes the metrics and scores them; every variant and both optimizer stages go through it. Hard: table overlaps, edges through a table interior, pairs of edges sharing a collinear segment without a common port (edges from one port may overlap anywhere along their trunk), edge ends off their field row. Soft: crossings (distinct crossing points, so crossing a bundled trunk counts once), bends, length, bounding area and aspect ratio, foreign tables inside a group box, overlapping group boxes, and affinity: the sum of affinity weight times grid distance in cells (1 + horizontal gap / 380 px + vertical gap / 200 px), zero when the pair are neighbours in one column (overlapping x, gap up to 120 px) or one row (half of the shorter height in common, gap up to 260 px) with no table between them. Weights live in one object in `src/metrics/score.ts`. |
 | `src/render` | Static SVG (crow's-foot markers, TableGroup areas, dashed auto-cluster areas labelled `auto: <name>`, edges with rounded bends; the SVG scales to fit its viewport) and the HTML pages. Metrics use the raw polylines. |
 | `src/engines` | ELK layered with TableGroups as compound nodes and fixed field ports; ELK stress per group plus lifted inter-group edges, then SPOrE overlap removal. Used as bench baselines and as optimizer start points. |
-| `src/baselines` | Hand layout from `.dbdiagram`; HOLA through `tools/hola`. `compactLayout` closes gaps in any layout: it sweeps x and then y in the original order, moving each table back to the end of the nearest earlier table it overlaps across the axis plus the optimizer spacing (100 px across, 40 px down, plus group insets between groups), and never before the start of an earlier table. The bench `hola` variant is HOLA plus this compaction; HOLA's own ideal edge length and padding (`--iel`, `--padding`) made it overlap tables when lowered. |
+| `src/baselines` | Hand layout from `.dbdiagram`. |
 | `src/random` | Seeded RNG and string hash, shared by the optimizer and the blind-label shuffle. |
 | `src/optimizer` | Column layout optimizer, see below. |
 | `src/stability` | Schema edits (add table, add ref, rename field, delete field) and the re-layout scenarios. |
@@ -92,4 +91,4 @@ All variants are routed by the same libavoid setup and scored by the same metric
 
 Tools come from `mise.toml` and checks from the `hk-config` preset in `hk.pkl`. Lint and format with `oxlint` and `oxfmt`, types with `bun run typecheck`, tests with `bun test`. Internal imports go through the `#src/*` subpath imports in `package.json`.
 
-`tools/hola/build.sh` downloads adaptagrams at a pinned commit into `.cache/hola`, compiles libvpsc, libcola, libavoid, libtopology and libdialect with clang++ (no autotools), and links `tools/hola/hola-cli.cpp`. The driver reads `N <id> <w> <h>` and `E <a> <b>` lines on stdin and writes `<id> <cx> <cy>` per node. It lays out each connected component with HOLA and packs the components in rows. `--iel <px>` fixes the ideal edge length (default: twice the mean node side) and `--padding <scalar>` the node padding.
+`tools/libavoid-bench/build.sh` downloads adaptagrams at a pinned commit into `.cache/libavoid`, compiles libavoid with clang++ (no autotools) and links `tools/libavoid-bench/route-scene.cpp`.

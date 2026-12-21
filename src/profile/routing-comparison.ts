@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { type RoutingScene, timeWasmRouting } from './scene'
 
-const nativeBinaryPath = '.cache/hola/route-scene'
+const nativeBinaryPath = '.cache/libavoid/route-scene'
 
 const nativeTimingSchema = z.object({
   repeat: z.number(),

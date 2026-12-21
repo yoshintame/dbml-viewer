@@ -10,7 +10,6 @@
     "bench": "bun run src/cli.ts bench",
     "layout": "bun run src/cli.ts layout",
     "profile": "bun run src/profile/cli.ts",
-    "hola:build": "tools/hola/build.sh",
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "test": "bun test",
     "env:encrypt": "dotenvx encrypt -f .env.* -fk .env",

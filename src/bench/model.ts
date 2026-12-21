@@ -8,7 +8,6 @@ export enum Variant {
   Hand = 'hand',
   ElkLayered = 'elk-layered',
   ElkStress = 'elk-stress',
-  Hola = 'hola',
   Optimizer = 'optimizer',
   OptimizerFlat = 'optimizer-flat',
 }

@@ -1,10 +1,6 @@
 import type { Avoid } from 'libavoid-js'
 
-import {
-  compactLayout,
-  getHandPositions,
-  layoutWithHola,
-} from '#src/baselines/index'
+import { getHandPositions } from '#src/baselines/index'
 import { layoutWithElkLayered, layoutWithElkStress } from '#src/engines/index'
 import type { Positions } from '#src/geometry/index'
 import { evaluateLayout } from '#src/metrics/index'
@@ -35,7 +31,6 @@ export interface RunBenchInput {
   avoid: Avoid
   seed: number
   only: string[] | undefined
-  holaPath: string | undefined
   stabilityFixtures: string[]
   iterationScale: number
   refinePasses?: number | undefined
@@ -58,7 +53,6 @@ export async function runBench(input: RunBenchInput) {
   await writeMetricsReport({
     outDir: input.outDir,
     schemaResults,
-    holaPath: input.holaPath,
   })
   await writeKeys({ outDir: input.outDir, schemaResults })
   await writeIndex({ outDir: input.outDir, schemaResults })
@@ -73,7 +67,6 @@ async function runFixture({
   fixture,
   avoid,
   seed,
-  holaPath,
   stabilityFixtures,
   iterationScale,
   refinePasses,
@@ -119,16 +112,6 @@ async function runFixture({
   }
   await addBaseline(Variant.ElkLayered, () => layoutWithElkLayered(schema))
   await addBaseline(Variant.ElkStress, () => layoutWithElkStress(schema))
-  if (holaPath !== undefined)
-    await addBaseline(
-      Variant.Hola,
-      async () =>
-        compactLayout({
-          schema,
-          positions: await layoutWithHola({ schema, binaryPath: holaPath }),
-        }),
-      'HOLA positions compacted by order-keeping x and y sweeps to the optimizer gaps',
-    )
 
   for (const [variant, autoClusters] of [
     [Variant.Optimizer, true],
