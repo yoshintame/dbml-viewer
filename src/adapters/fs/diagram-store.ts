@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, open, rename, rm } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { lstat } from 'node:fs/promises'
 
 import { match } from 'ts-pattern'
 
@@ -10,6 +8,8 @@ import {
   serializeSavedLayout,
 } from '#src/features/layout/index'
 import type { DiagramStore } from '#src/ports'
+
+import { writeFileAtomically } from './atomic-write'
 
 export function createFsDiagramStore() {
   return {
@@ -72,31 +72,4 @@ async function inspectLayoutPath(path: string): Promise<LayoutPathEntry> {
     }))
     .with({ isFile: true }, () => ({ kind: 'file' }))
     .otherwise(() => ({ kind: 'unsafe', reason: 'is not a regular file' }))
-}
-
-interface WriteFileAtomicallyInput {
-  path: string
-  content: string
-}
-
-async function writeFileAtomically({
-  path,
-  content,
-}: WriteFileAtomicallyInput) {
-  const directory = dirname(path)
-  const tempPath = join(directory, `.${basename(path)}.${randomUUID()}.tmp`)
-  await mkdir(directory, { recursive: true })
-  const file = await open(tempPath, 'wx')
-  try {
-    try {
-      await file.writeFile(content)
-      await file.sync()
-    } finally {
-      await file.close()
-    }
-    await rename(tempPath, path)
-  } catch (error) {
-    await rm(tempPath, { force: true })
-    throw error
-  }
 }
