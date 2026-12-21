@@ -28,6 +28,7 @@ import {
 } from './details'
 import { escapeXmlAttribute, escapeXmlText } from './escape'
 import { formatNumber } from './format'
+import { getJunctions } from './junctions'
 import { getRoundedPath } from './path'
 
 const style = {
@@ -35,6 +36,7 @@ const style = {
   edgeColor: '#6b7a8c',
   edgeCornerRadius: 9,
   hopRadius: 5,
+  junctionRadius: 3.2,
   tableHeaderColor: '#316896',
   tableBorderColor: '#c5ced8',
   clusterStrokeColor: '#9aa5b1',
@@ -118,6 +120,14 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
       `<path d="${path}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
     ]
   })
+  const junctionsSvg = getJunctions({
+    schema,
+    edges,
+    cornerRadius: style.edgeCornerRadius,
+  }).map(
+    ({ x, y }) =>
+      `<circle class="junction" cx="${formatNumber(x)}" cy="${formatNumber(y)}" r="${style.junctionRadius}" fill="${style.edgeColor}"/>`,
+  )
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.map(formatNumber).join(' ')}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="background: #fafbfc" font-family="${style.fontFamily}">`,
@@ -127,6 +137,7 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
     ...clustersSvg,
     ...tablesSvg,
     ...edgesSvg,
+    ...junctionsSvg,
     '</svg>',
   ].join('\n')
 }

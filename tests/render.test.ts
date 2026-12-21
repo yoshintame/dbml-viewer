@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { RoutedEdge } from '#src/features/layout/index'
+import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
+import { getRouteLayout, type RoutedEdge } from '#src/features/layout/index'
 import {
   getRoundedPath,
   renderSchemaPage,
@@ -12,9 +13,16 @@ import {
   escapeXmlAttribute,
   escapeXmlText,
 } from '#src/features/render/model/escape'
+import { getJunctions } from '#src/features/render/model/junctions'
 import { parseDbml } from '#src/features/schema/index'
 
-import { makeRef, makeSchema, makeTable, positionsOf } from './support'
+import {
+  makeRef,
+  makeSchema,
+  makeTable,
+  positionsOf,
+  sakilaLayout,
+} from './support'
 
 describe('rounded edge paths', () => {
   test('a bend gets a quadratic corner of the requested radius', () => {
@@ -346,4 +354,155 @@ describe('bridges at edge crossings', () => {
     )
     expect(svg).toContain('d="M 100 0 L 100 200"')
   })
+})
+
+describe('junction dots where edges with a common port split', () => {
+  const schema = makeSchema({
+    tables: ['a', 'b', 'c', 'd', 'e'].map((id) => makeTable(id)),
+    refs: [
+      makeRef({ id: 'r1', from: 'a', to: 'b' }),
+      makeRef({ id: 'r2', from: 'c', to: 'b' }),
+      makeRef({ id: 'r3', from: 'd', to: 'b' }),
+      makeRef({ id: 'r4', from: 'e', to: 'c' }),
+    ],
+  })
+  const port = { x: 300, y: 48 }
+  const trunkTo = (y: number) => [
+    { x: 0, y },
+    { x: 150, y },
+    { x: 150, y: port.y },
+    port,
+  ]
+
+  function junctionsOf(edges: RoutedEdge[]) {
+    return getJunctions({ schema, edges, cornerRadius: 9 })
+  }
+
+  test('a branch leaving the trunk gets one dot where the lines separate', () => {
+    expect(
+      junctionsOf([
+        { refId: 'r1', points: trunkTo(200) },
+        { refId: 'r2', points: trunkTo(400) },
+      ]),
+    ).toStrictEqual([{ x: 150, y: 191 }])
+  })
+
+  test('several edges splitting at one point get a single dot', () => {
+    const branch = {
+      refId: 'r3',
+      points: [{ x: 300, y: 200 }, ...trunkTo(200).slice(1)],
+    }
+
+    expect(
+      junctionsOf([
+        { refId: 'r1', points: trunkTo(200) },
+        { refId: 'r2', points: trunkTo(400) },
+        branch,
+      ]),
+    ).toStrictEqual([{ x: 150, y: 191 }])
+  })
+
+  test('a fork where both lines bend sits where the first corner starts', () => {
+    expect(
+      junctionsOf([
+        {
+          refId: 'r1',
+          points: [
+            { x: 0, y: 200 },
+            { x: 150, y: 200 },
+            { x: 150, y: port.y },
+            port,
+          ],
+        },
+        {
+          refId: 'r2',
+          points: [
+            { x: 250, y: 200 },
+            { x: 150, y: 200 },
+            { x: 150, y: port.y },
+            port,
+          ],
+        },
+      ]),
+    ).toStrictEqual([{ x: 150, y: 191 }])
+  })
+
+  test('no dot when the edges part at the common port or share no port', () => {
+    const apart = [
+      { refId: 'r1', points: trunkTo(200) },
+      {
+        refId: 'r2',
+        points: [
+          { x: 600, y: 400 },
+          { x: 400, y: 400 },
+          { x: 400, y: port.y },
+          port,
+        ],
+      },
+    ]
+    const unrelated = [
+      { refId: 'r1', points: trunkTo(200) },
+      { refId: 'r4', points: trunkTo(400) },
+    ]
+
+    expect(junctionsOf(apart)).toStrictEqual([])
+    expect(junctionsOf(unrelated)).toStrictEqual([])
+  })
+
+  test('the SVG draws each dot after the edges', () => {
+    const svg = renderSvg({
+      schema,
+      positions: positionsOf({
+        a: { x: -400, y: 0 },
+        b: { x: 300, y: 0 },
+        c: { x: -400, y: 300 },
+        d: { x: 600, y: 300 },
+        e: { x: 600, y: 600 },
+      }),
+      edges: [
+        { refId: 'r1', points: trunkTo(200) },
+        { refId: 'r2', points: trunkTo(400) },
+      ],
+    })
+
+    expect(svg.match(/class="junction"/g)?.length).toBe(1)
+    expect(svg).toContain('<circle class="junction" cx="150" cy="191"')
+    expect(svg.lastIndexOf('<path d="M 0 400')).toBeLessThan(
+      svg.indexOf('class="junction"'),
+    )
+  })
+})
+
+describe('junction dots on a routed schema', () => {
+  test('the staff trunk of sakila gets a dot where the rental edge leaves it', async () => {
+    const schema = parseDbml({
+      name: 'sakila',
+      source: await Bun.file('fixtures/public/sakila.dbml').text(),
+    })
+    const route = getRouteLayout({
+      routeEdges: createLibavoidRouter(await loadAvoid()).routeEdges,
+    })
+    const edges = route({ schema, positions: sakilaLayout })
+    const staffRefIds = new Set(
+      schema.refs
+        .filter(({ source, target }) =>
+          ['payment', 'rental'].includes(source.tableId)
+            ? target.tableId === 'staff'
+            : false,
+        )
+        .map(({ id }) => id),
+    )
+    const staffEdges = edges.filter(({ refId }) => staffRefIds.has(refId))
+    const staffJunctions = getJunctions({
+      schema,
+      edges: staffEdges,
+      cornerRadius: 9,
+    })
+    const junctions = getJunctions({ schema, edges, cornerRadius: 9 })
+
+    expect(staffEdges.length).toBe(2)
+    expect(staffJunctions.length).toBe(1)
+    for (const junction of staffJunctions)
+      expect(junctions).toContainEqual(junction)
+  }, 30_000)
 })

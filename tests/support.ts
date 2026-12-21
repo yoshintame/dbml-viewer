@@ -76,3 +76,22 @@ export function makeSchema({
 export function positionsOf(entries: Record<string, Point>) {
   return new Map(Object.entries(entries))
 }
+
+export const sakilaLayout = positionsOf({
+  actor: { x: 24, y: 60 },
+  address: { x: 874, y: 888 },
+  category: { x: 416, y: 564 },
+  city: { x: 470, y: 888 },
+  country: { x: 66, y: 952 },
+  customer: { x: 1388, y: 324 },
+  film: { x: 820, y: 92 },
+  film_actor: { x: 416, y: 60 },
+  film_category: { x: 416, y: 396 },
+  film_text: { x: 416, y: 228 },
+  inventory: { x: 1388, y: 60 },
+  language: { x: 820, y: 612 },
+  payment: { x: 1812, y: 92 },
+  rental: { x: 1812, y: 388 },
+  staff: { x: 1830, y: 856 },
+  store: { x: 1390, y: 824 },
+})
