@@ -1,0 +1,8 @@
+name: dbml-viewer
+version: 0.0.0-development
+description: Agent skill for reviewing DBML data models in dbml-viewer
+author: yoshintame
+includes: auto
+dependencies:
+  apm: []
+  mcp: []
