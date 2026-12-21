@@ -70,11 +70,16 @@ export function createWorkerPool({
   let pool: PooledWorker[] = []
   const queue: number[] = []
   let nextId = 0
+  let isTerminated = false
 
   function enqueue(createRequest: (id: number) => WorkerRequest) {
     const id = nextId
     nextId += 1
     return new Promise<unknown>((resolve, reject) => {
+      if (isTerminated) {
+        reject(new Error('The worker pool was terminated'))
+        return
+      }
       const enqueuedAt = performance.now()
       pendingById.set(id, {
         resolve,
@@ -104,7 +109,17 @@ export function createWorkerPool({
   }
 
   function ensurePool() {
+    if (isTerminated) return
     while (pool.length < size) pool.push(startWorker())
+  }
+
+  function terminate() {
+    isTerminated = true
+    for (const pooled of pool) retire(pooled)
+    queue.length = 0
+    for (const pending of pendingById.values())
+      pending.reject(new Error('The worker pool was terminated'))
+    pendingById.clear()
   }
 
   function startWorker(): PooledWorker {
@@ -205,6 +220,7 @@ export function createWorkerPool({
   }
 
   return {
+    terminate,
     runSeedJobs: (jobs) =>
       Promise.all(
         jobs.map(
@@ -244,7 +260,7 @@ export function createWorkerPool({
             skippedPasses: [],
           })) as Promise<PositionsScore[]>,
       }),
-  } satisfies EvaluationPool
+  } satisfies EvaluationPool & { terminate: () => void }
 }
 
 interface RunInBatchesInput<Item, Result> {
