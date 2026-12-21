@@ -1,9 +1,16 @@
 import { noop } from 'es-toolkit'
 
-import type { ReviewEvent } from '#src/features/review/index'
+import {
+  ReviewEvent,
+  type SchemaPageState,
+  serializePageState,
+} from '#src/features/review/index'
 
 interface CreateEventStreamInput {
-  subscribe: (listener: (event: ReviewEvent) => void) => () => void
+  subscribe: (
+    listener: (state: SchemaPageState) => void,
+    isOpen: () => boolean,
+  ) => () => void
   heartbeatMs: number
   signal: AbortSignal
 }
@@ -15,23 +22,30 @@ export function createEventStream({
 }: CreateEventStreamInput) {
   const encoder = new TextEncoder()
   let cleanup: () => void = noop
+  let isClosed = false
+  const isOpen = () => !isClosed
 
   const stream = new ReadableStream<Uint8Array>({
     start: (controller) => {
       const send = (text: string) => {
+        if (isClosed) return
         try {
           controller.enqueue(encoder.encode(text))
         } catch {
           cleanup()
         }
       }
-      const unsubscribe = subscribe((event) => {
-        send(`event: ${event}\ndata: {}\n\n`)
-      })
+      const unsubscribe = subscribe((state) => {
+        send(
+          `event: ${ReviewEvent.State}\ndata: ${serializePageState(state)}\n\n`,
+        )
+      }, isOpen)
       const heartbeat = setInterval(() => {
         send(': ping\n\n')
       }, heartbeatMs)
       cleanup = () => {
+        if (isClosed) return
+        isClosed = true
         clearInterval(heartbeat)
         unsubscribe()
         signal.removeEventListener('abort', cleanup)

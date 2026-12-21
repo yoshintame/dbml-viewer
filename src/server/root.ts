@@ -13,9 +13,9 @@ import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
 import { createReviewEventHub } from '#src/adapters/review-events/index'
 import { createWorkerPool } from '#src/adapters/worker-pool/index'
 import {
-  checkSchemaChange,
   getReviewPaths,
   parsePort,
+  publishSchemaState,
   type ReviewDeps,
   serverName,
   watchRegisteredSchemas,
@@ -62,7 +62,7 @@ export async function startServer(argv: string[]) {
     debounceMs: watchDebounceMs,
     retryDelaysMs: watchRetryDelaysMs,
     onChange: (id) => {
-      checkSchemaChange(deps, id).catch((error: unknown) => {
+      publishSchemaState(deps, id).catch((error: unknown) => {
         console.error(error)
       })
     },

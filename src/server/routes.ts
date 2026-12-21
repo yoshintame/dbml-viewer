@@ -19,8 +19,9 @@ import {
   renderLoginRedirectPage,
   renderLoginRequiredPage,
   type ReviewDeps,
-  type ReviewEvent,
   routeSegments,
+  type SchemaPageState,
+  sendSchemaState,
   type ServerSecrets,
   updateRequestSchema,
   type UpdateResponse,
@@ -34,7 +35,10 @@ import { createEventStream } from './sse'
 
 export interface ServerDeps {
   review: ReviewDeps
-  subscribe: (id: string, listener: (event: ReviewEvent) => void) => () => void
+  subscribe: (
+    id: string,
+    listener: (state: SchemaPageState) => void,
+  ) => () => void
   shutdown: () => void
   assets: Map<string, ClientAsset>
   secrets: ServerSecrets
@@ -115,7 +119,17 @@ export function createRequestHandler({
               .with({ kind: 'watched' }, () => {
                 keepOpen()
                 return createEventStream({
-                  subscribe: (listener) => subscribe(id, listener),
+                  subscribe: (listener, isOpen) => {
+                    const unsubscribe = subscribe(id, listener)
+                    sendSchemaState(review, {
+                      id,
+                      send: listener,
+                      isWanted: isOpen,
+                    }).catch((error: unknown) => {
+                      review.log(String(error))
+                    })
+                    return unsubscribe
+                  },
                   heartbeatMs,
                   signal: request.signal,
                 })

@@ -1,4 +1,4 @@
-import { getBanner, getSourceState } from '#src/features/review/model/banner'
+import { getBanner } from '#src/features/review/model/banner'
 import {
   type HomeItem,
   renderHomePage,
@@ -8,10 +8,11 @@ import {
   getRegistryEntries,
   type ReviewEntry,
 } from '#src/features/review/model/registry'
-import { getSourceHash } from '#src/features/review/model/schema-id'
 import type { ReviewStore, SchemaSources } from '#src/ports'
+import type { KeyedQueue } from '#src/shared/serial/index'
 
-import { findEntry, readEntries } from './registry'
+import { readEntries } from './registry'
+import { readLockedSnapshot, readSourceState } from './schema-state'
 
 interface PageDeps {
   store: ReviewStore
@@ -41,18 +42,18 @@ export type SchemaPage =
   | { kind: 'unknown-schema' }
 
 export async function getSchemaPage(
-  deps: PageDeps,
+  deps: PageDeps & { queue: KeyedQueue },
   id: string,
 ): Promise<SchemaPage> {
-  const entry = await findEntry(deps, id)
-  if (entry === undefined) return { kind: 'unknown-schema' }
+  const snapshot = await readLockedSnapshot(deps, id)
+  if (snapshot === undefined) return { kind: 'unknown-schema' }
 
-  const state = await readSourceState(deps, entry)
+  const { entry, svg, state } = snapshot
   return {
     kind: 'page',
     html: renderReviewPage({
       entry,
-      svg: await deps.store.readDiagram(id),
+      svg,
       banner: getBanner({ entry, state }),
     }),
   }
@@ -68,15 +69,4 @@ function getHomeItems(
       state: await readSourceState(deps, entry),
     })),
   )
-}
-
-export async function readSourceState(
-  { sources }: { sources: SchemaSources },
-  entry: ReviewEntry,
-) {
-  const source = await sources.read(entry.path)
-  return getSourceState({
-    entry,
-    sourceHash: source === undefined ? undefined : getSourceHash(source),
-  })
 }

@@ -1,6 +1,5 @@
 export enum ReviewEvent {
-  Changed = 'changed',
-  Updated = 'updated',
+  State = 'state',
 }
 
 export const routeSegments = {

@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 
+import { createReviewEventHub } from '#src/adapters/review-events/index'
 import {
   addSchema,
   getHealthProof,
   getLoginKey,
+  getPageVersion,
   getSessionValue,
   getSourceHash,
+  publishSchemaState,
   type ReviewEntry,
+  type SchemaPageState,
 } from '#src/features/review/index'
 import { createRequestHandler } from '#src/server/routes'
 
@@ -36,7 +40,16 @@ const session = {
 const pageOrigin = { ...session, origin: `http://localhost:${port}` }
 const authorized = { authorization: `Bearer ${secrets.token}` }
 
-function createHandler() {
+interface CreateHandlerInput {
+  subscribe?: (
+    id: string,
+    listener: (state: SchemaPageState) => void,
+  ) => () => void
+}
+
+function createHandler({
+  subscribe = () => () => undefined,
+}: CreateHandlerInput = {}) {
   const review = createReviewDeps({
     sources: createMemorySources({ [shopPath]: shopSource }),
     savedLayout: savedLayoutOf(shopSource),
@@ -45,7 +58,7 @@ function createHandler() {
   const shutdowns: string[] = []
   const handle = createRequestHandler({
     review,
-    subscribe: () => () => undefined,
+    subscribe,
     shutdown: () => {
       shutdowns.push('shutdown')
     },
@@ -73,6 +86,29 @@ function createHandler() {
         }),
         keepOpen: () => undefined,
       })
+    },
+  }
+}
+
+function collectStateEvents(stream: ReadableStream<Uint8Array>) {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  const done = (async () => {
+    for (;;) {
+      const { value, done: isDone } = await reader.read()
+      if (isDone) return
+      text += decoder.decode(value)
+    }
+  })()
+  return {
+    count: async () => {
+      await Bun.sleep(20)
+      return text.match(/event: state\n/g)?.length ?? 0
+    },
+    stop: async () => {
+      await reader.cancel()
+      await done
     },
   }
 }
@@ -213,6 +249,58 @@ describe('review routes', () => {
     )
     await events.body?.cancel()
     expect(review.watched).toStrictEqual([{ id: entry.id, path: shopPath }])
+  })
+
+  test('the event stream starts with the current page state, so a tab that missed an update reloads', async () => {
+    const { request, review } = createHandler()
+    const page = await (
+      await request(`/s/${entry.id}`, { headers: session })
+    ).text()
+    const pageVersion = /data-version="([^"]+)"/.exec(page)?.[1]
+    expect(pageVersion).toBe(getPageVersion(undefined))
+
+    await request(`/api/schemas/${entry.id}/update`, post({}, authorized))
+    const events = await request(`/events/${entry.id}`, { headers: session })
+    if (events.body === null) throw new Error('No event stream')
+    const reader = events.body.getReader()
+    const decoder = new TextDecoder()
+    let text = ''
+    while (!/event: state\ndata: .*\n\n/.test(text)) {
+      const { value, done } = await reader.read()
+      if (done) break
+      text += decoder.decode(value)
+    }
+    await reader.cancel()
+
+    const data = /event: state\ndata: (.*)\n\n/.exec(text)?.[1] ?? ''
+    expect(JSON.parse(data)).toStrictEqual({
+      version: getPageVersion(await review.store.readDiagram(entry.id)),
+    })
+    expect(JSON.parse(data)).not.toMatchObject({ version: pageVersion })
+  })
+
+  test('a tab that closes before its first state does not unsubscribe the tab that opens next', async () => {
+    const hub = createReviewEventHub()
+    const { request, review } = createHandler({ subscribe: hub.subscribe })
+    const lock = Promise.withResolvers<undefined>()
+    const held = review.queue.run(`schema:${entry.id}`, () => lock.promise)
+
+    const first = await request(`/events/${entry.id}`, { headers: session })
+    if (first.body === null) throw new Error('No event stream')
+    await first.body.cancel()
+    const second = await request(`/events/${entry.id}`, { headers: session })
+    if (second.body === null) throw new Error('No event stream')
+    const events = collectStateEvents(second.body)
+    lock.resolve(undefined)
+    await held
+    await review.queue.run(`schema:${entry.id}`, () =>
+      Promise.resolve(undefined),
+    )
+    expect(await events.count()).toBe(1)
+
+    await publishSchemaState({ ...review, events: hub }, entry.id)
+    expect(await events.count()).toBe(2)
+    await events.stop()
   })
 
   test('pages and the event stream need the session cookie', async () => {

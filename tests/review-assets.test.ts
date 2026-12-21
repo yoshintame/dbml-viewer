@@ -17,6 +17,7 @@ describe('client assets', () => {
     expect(script?.contentType).toStartWith('text/javascript')
     expect(script?.body).toContain('review-banner')
     expect(script?.body).toContain('EventSource')
+    expect(script?.body).not.toContain('Файл изменился')
     expect(script?.body).not.toContain('import ')
     const stylesheet = assets.get('review.css')
     expect(stylesheet?.contentType).toStartWith('text/css')

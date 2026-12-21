@@ -24,6 +24,7 @@ import {
   getBanner,
   getHealthProof,
   getHomePage,
+  getPageVersion,
   getReviewPaths,
   getSchemaId,
   getSchemaPage,
@@ -34,12 +35,12 @@ import {
   listSchemas,
   openSchema,
   parseRegistry,
+  publishSchemaState,
   recordUpdate,
   registerSchema,
   renderHomePage,
   renderReviewPage,
   type ReviewEntry,
-  ReviewEvent,
   type SecretsRead,
   type ServerControlDeps,
   type ServerHealth,
@@ -50,6 +51,8 @@ import {
   watchRegisteredSchemas,
   watchSchemaEvents,
 } from '#src/features/review/index'
+import type { SchemaSources } from '#src/ports'
+import { createKeyedQueue } from '#src/shared/serial/index'
 
 import {
   createBlockingSources,
@@ -351,39 +354,241 @@ describe('banner', () => {
   })
 })
 
-describe('banner after a revert', () => {
-  test('a refused update whose DBML is reverted to the version on the page shows no banner', async () => {
+describe('banner after a refused update', () => {
+  test('a too-many-changes refusal disappears when the DBML is back at the version on the page, the other refusals stay', () => {
     const shown = 'Table a { id int }'
-    const reverted = makeEntry({
+    const tooMany = makeEntry({
       sourceHash: getSourceHash(shown),
       updatedAt: '2026-12-15T10:00:00.000Z',
       outcome: { kind: 'too-many-changes', changedTables: 5, tables: 9 },
     })
-    const deps = {
-      store: createMemoryStore([reverted]),
-      sources: createMemorySources({ [reverted.path]: shown }),
-    }
 
-    expect(getBanner({ entry: reverted, state: SourceState.Current })).toBe(
+    expect(getBanner({ entry: tooMany, state: SourceState.Current })).toBe(
       undefined,
     )
     for (const outcome of [
       { kind: 'invalid-layout-file', reason: 'bad version' },
+      { kind: 'unsafe-layout-path', reason: 'is a symbolic link' },
       { kind: 'failed', reason: '3:1 Expect a closing brace' },
     ] as const)
       expect(
-        getBanner({
-          entry: makeEntry({ outcome }),
+        getActions(makeEntry({ outcome }), SourceState.Current),
+      ).toStrictEqual([BannerAction.Retry])
+  })
+
+  test('a corrupted or symlinked layout file with unchanged DBML shows the reason over the previous diagram', async () => {
+    const shown = 'Table a { id int }'
+    const deps = createReviewDeps({
+      sources: createMemorySources({ '/work/a.dbml': shown }),
+      savedLayout: savedLayoutOf(shown),
+    })
+    const registered = await registerSchema(deps, {
+      path: '/work/a.dbml',
+      layoutCache: false,
+      relayout: false,
+    })
+    const id = registered.kind === 'updated' ? registered.entry.id : ''
+    expect(await readBanner(deps, id)).toBe(undefined)
+
+    for (const [read, message] of [
+      [
+        { kind: 'invalid', reason: 'bad version' },
+        'не читается этой версией (bad version)',
+      ],
+      [
+        { kind: 'unsafe', reason: 'is a symbolic link' },
+        'символическая ссылка',
+      ],
+    ] as const) {
+      deps.layout.store.readSavedLayout = () => Promise.resolve(read)
+      await updateSchema(deps, { id, relayout: false })
+
+      expect(await listSchemas(deps)).toMatchObject([
+        {
+          entry: { sourceHash: getSourceHash(shown) },
           state: SourceState.Current,
-        }),
-      ).toBe(undefined)
-    expect(await listSchemas(deps)).toStrictEqual([
-      { entry: reverted, state: SourceState.Current },
-    ])
-    const page = await getSchemaPage(deps, reverted.id)
-    expect(page.kind === 'page' ? page.html : '').toContain(
-      '<div id="review-banner" role="status" data-schema="shop-0a1b2c3d" hidden>',
+        },
+      ])
+      expect(await readBanner(deps, id)).toContain(message)
+      expect(await deps.store.readDiagram(id)).toContain('<svg')
+    }
+  })
+
+  test('too many changes, then a revert to the version on the page, shows no banner', async () => {
+    const shown = 'Table a { id int }'
+    const files: Record<string, string> = { '/work/a.dbml': shown }
+    const deps = createReviewDeps({
+      sources: createMemorySources(files),
+      savedLayout: savedLayoutOf(shown),
+    })
+    const registered = await registerSchema(deps, {
+      path: '/work/a.dbml',
+      layoutCache: false,
+      relayout: false,
+    })
+    const id = registered.kind === 'updated' ? registered.entry.id : ''
+
+    files['/work/a.dbml'] = `${shown}\nTable b { id int }\nTable c { id int }`
+    const refused = await updateSchema(deps, { id, relayout: false })
+    expect(
+      refused.kind === 'updated' ? refused.outcome.kind : refused.kind,
+    ).toBe('too-many-changes')
+    expect(await readBanner(deps, id)).toContain('больше трети')
+
+    files['/work/a.dbml'] = shown
+    expect(await readBanner(deps, id)).toBe(undefined)
+  })
+
+  test('a DBML parse error keeps its banner until an update of the fixed DBML is delivered', async () => {
+    const shown = 'Table a { id int }'
+    const files: Record<string, string> = { '/work/a.dbml': shown }
+    const deps = createReviewDeps({
+      sources: createMemorySources(files),
+      savedLayout: savedLayoutOf(shown),
+    })
+    const registered = await registerSchema(deps, {
+      path: '/work/a.dbml',
+      layoutCache: false,
+      relayout: false,
+    })
+    const id = registered.kind === 'updated' ? registered.entry.id : ''
+
+    files['/work/a.dbml'] = 'Table a {\n  id int pk\n'
+    await updateSchema(deps, { id, relayout: false })
+    expect(await readBanner(deps, id)).toMatch(
+      /Раскладка не обновлена: \d+:\d+ /,
     )
+
+    files['/work/a.dbml'] = shown
+    expect(await readBanner(deps, id)).toMatch(
+      /Раскладка не обновлена: \d+:\d+ /,
+    )
+    const fixed = await updateSchema(deps, { id, relayout: false })
+    expect(fixed.kind === 'updated' ? fixed.outcome.kind : fixed.kind).toBe(
+      'unchanged',
+    )
+    expect(await readBanner(deps, id)).toBe(undefined)
+  })
+})
+
+describe('live page state', () => {
+  const path = '/work/a.dbml'
+  const shown = 'Table a { id int }'
+
+  async function register(deps: ReturnType<typeof createReviewDeps>) {
+    const registered = await registerSchema(deps, {
+      path,
+      layoutCache: false,
+      relayout: false,
+    })
+    return registered.kind === 'updated' ? registered.entry.id : ''
+  }
+
+  test('reverting the DBML after too many changes clears the banner live, over the same version', async () => {
+    const files: Record<string, string> = { [path]: shown }
+    const deps = createReviewDeps({
+      sources: createMemorySources(files),
+      savedLayout: savedLayoutOf(shown),
+    })
+    const id = await register(deps)
+    const version = getPageVersion(await deps.store.readDiagram(id))
+    expect(lastState(deps)).toMatchObject({ version })
+
+    files[path] = `${shown}\nTable b { id int }\nTable c { id int }`
+    await updateSchema(deps, { id, relayout: false })
+    expect(lastState(deps)?.version).toBe(version)
+    expect(lastState(deps)?.banner?.message).toContain('больше трети')
+    expect(lastState(deps)?.banner?.actions).toStrictEqual([
+      BannerAction.Relayout,
+    ])
+
+    files[path] = shown
+    await publishSchemaState(deps, id)
+    expect(lastState(deps)?.version).toBe(version)
+    expect(lastState(deps)?.banner).toBe(undefined)
+  })
+
+  test('a deleted DBML pushes the missing banner without buttons', async () => {
+    const files: Record<string, string> = { [path]: shown }
+    const deps = createReviewDeps({
+      sources: createMemorySources(files),
+      savedLayout: savedLayoutOf(shown),
+    })
+    const id = await register(deps)
+
+    files[path] = `${shown}\nTable b { id int }`
+    await publishSchemaState(deps, id)
+    expect(lastState(deps)?.banner?.message).toBe('Файл изменился')
+    delete files[path]
+    await publishSchemaState(deps, id)
+    expect(lastState(deps)?.banner).toStrictEqual({
+      message: `Файл схемы не найден: ${path}. Показана последняя отрисованная версия.`,
+      actions: [],
+    })
+  })
+
+  test('saving the DBML again after a failed first open keeps the parse reason and its retry', async () => {
+    const files: Record<string, string> = { [path]: 'Table a {\n  id int pk\n' }
+    const deps = createReviewDeps({ sources: createMemorySources(files) })
+    const id = await register(deps)
+    const firstBanner = lastState(deps)?.banner
+    expect(firstBanner?.message).toMatch(/^Раскладка не обновлена: \d+:\d+ /)
+
+    files[path] = 'Table a {\n  id int pk\n  name text\n'
+    await publishSchemaState(deps, id)
+    expect(lastState(deps)).toStrictEqual({
+      version: getPageVersion(undefined),
+      banner: firstBanner,
+    })
+    expect(firstBanner?.actions).toStrictEqual([BannerAction.Retry])
+  })
+
+  test('nothing is pushed for an unknown schema', async () => {
+    const deps = createReviewDeps({ sources: createMemorySources({}) })
+
+    await publishSchemaState(deps, 'nope')
+    expect(deps.published).toStrictEqual([])
+  })
+
+  test('a page requested during an update waits for it and shows the SVG and banner of one version', async () => {
+    const next = 'Table a {\n  id int\n  name text\n}'
+    const files: Record<string, string> = { [path]: shown }
+    const memory = createMemorySources(files)
+    let gate = Promise.resolve()
+    const sources: SchemaSources = {
+      inspect: memory.inspect,
+      read: async (read) => {
+        await gate
+        return memory.read(read)
+      },
+    }
+    const deps = createReviewDeps({
+      sources,
+      savedLayout: savedLayoutOf(shown),
+    })
+    const id = await register(deps)
+    const before = await deps.store.readDiagram(id)
+
+    files[path] = next
+    deps.layout.store.readSavedLayout = () =>
+      Promise.resolve(savedLayoutOf(next))
+    const { promise, resolve } = Promise.withResolvers<undefined>()
+    gate = promise.then(() => undefined)
+    const updating = updateSchema(deps, { id, relayout: false })
+    const page = getSchemaPage(deps, id)
+    await Bun.sleep(10)
+    resolve(undefined)
+    const [updated, shownPage] = await Promise.all([updating, page])
+
+    expect(
+      updated.kind === 'updated' ? updated.outcome.kind : updated.kind,
+    ).toBe('unchanged')
+    const after = await deps.store.readDiagram(id)
+    expect(after).not.toBe(before)
+    const html = shownPage.kind === 'page' ? shownPage.html : ''
+    expect(html).toContain(`data-version="${getPageVersion(after)}"`)
+    expect(html).toContain('name')
+    expect(await readBanner(deps, id)).toBe(undefined)
   })
 })
 
@@ -452,6 +657,7 @@ describe('pages', () => {
     const deps = {
       store: createMemoryStore([entry]),
       sources: createMemorySources({}),
+      queue: createKeyedQueue(),
     }
 
     expect(await listSchemas(deps)).toStrictEqual([
@@ -521,9 +727,7 @@ describe('updates', () => {
     expect(
       (await getEntries(deps.store)).map((entry) => entry.outcome?.kind),
     ).toStrictEqual(['invalid-layout-file', 'invalid-layout-file'])
-    expect(
-      deps.published.filter(({ event }) => event === ReviewEvent.Updated),
-    ).toHaveLength(4)
+    expect(deps.published).toHaveLength(4)
   })
 
   test('registration accepts only absolute paths to existing .dbml files', async () => {
@@ -808,8 +1012,22 @@ function control(health: ServerHealth): ServerControlDeps {
   }
 }
 
+function lastState(deps: ReturnType<typeof createReviewDeps>) {
+  return deps.published.at(-1)?.state
+}
+
 function getActions(entry: ReviewEntry, state: SourceState) {
   return getBanner({ entry, state })?.actions
+}
+
+async function readBanner(
+  deps: Parameters<typeof getSchemaPage>[0],
+  id: string,
+) {
+  const page = await getSchemaPage(deps, id)
+  const html = page.kind === 'page' ? page.html : ''
+  if (/<div id="review-banner"[^>]* hidden>/.test(html)) return undefined
+  return /<span id="review-banner-text">([^<]*)<\/span>/.exec(html)?.[1]
 }
 
 function up(

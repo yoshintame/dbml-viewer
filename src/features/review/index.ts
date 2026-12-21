@@ -28,6 +28,11 @@ export {
 export { BannerAction, getBanner, SourceState } from './model/banner'
 export { type ReviewOutcome, toReviewOutcome } from './model/outcome'
 export {
+  getPageVersion,
+  type SchemaPageState,
+  serializePageState,
+} from './model/page-state'
+export {
   getReviewPaths,
   getServerLogPath,
   type ReviewPaths,
@@ -63,11 +68,11 @@ export {
   serverTimings,
   UnverifiedReason,
 } from './model/server-state'
-export { checkSchemaChange } from './operations/check-schema'
 export type { ReviewDeps } from './operations/deps'
 export { openSchema, type OpenResult } from './operations/open-schema'
 export { getHomePage, getSchemaPage, listSchemas } from './operations/pages'
 export { registerSchema } from './operations/register-schema'
+export { publishSchemaState, sendSchemaState } from './operations/schema-state'
 export {
   readServerState,
   type ServerControlDeps,

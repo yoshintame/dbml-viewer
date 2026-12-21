@@ -89,19 +89,39 @@ async function readPort(stream: ReadableStream<Uint8Array>) {
   }
 }
 
-function createEventReader(response: Response) {
+const pageStateSchema = z.object({
+  version: z.string(),
+  banner: z
+    .object({ message: z.string(), actions: z.array(z.string()) })
+    .optional(),
+})
+
+type PageState = z.infer<typeof pageStateSchema>
+
+function createStateReader(response: Response) {
   const body = response.body
   if (body === null) throw new Error('No event stream')
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let text = ''
+  const takeState = () => {
+    const found = /event: state\ndata: (?<data>.*)\n\n/.exec(text)
+    if (found === null) return undefined
+    text = text.slice(found.index + found[0].length)
+    return pageStateSchema.parse(JSON.parse(found.groups?.['data'] ?? ''))
+  }
   return {
-    waitFor: async (event: string, timeoutMs: number) => {
+    waitFor: async (
+      isWanted: (state: PageState) => boolean,
+      timeoutMs: number,
+    ) => {
       const deadline = Date.now() + timeoutMs
-      while (!text.includes(`event: ${event}\n`)) {
+      for (;;) {
+        for (let state = takeState(); state !== undefined; state = takeState())
+          if (isWanted(state)) return state
         const remaining = deadline - Date.now()
         if (remaining <= 0)
-          throw new Error(`No ${event} event within ${timeoutMs} ms`)
+          throw new Error(`No wanted state within ${timeoutMs} ms`)
         const chunk = await Promise.race([
           reader.read(),
           Bun.sleep(remaining).then(() => undefined),
@@ -109,7 +129,6 @@ function createEventReader(response: Response) {
         if (chunk?.done === true) throw new Error('The event stream ended')
         if (chunk?.value !== undefined) text += decoder.decode(chunk.value)
       }
-      text = text.slice(text.indexOf(`event: ${event}\n`) + event.length + 8)
     },
     cancel: () => reader.cancel(),
   }
@@ -122,7 +141,7 @@ async function isListening(port: number) {
 }
 
 describe('review server', () => {
-  test('registers a schema, pushes file changes and delivers the update over the same layout file', async () => {
+  test('registers a schema, pushes the banner of every file change live and delivers the update over the same layout file', async () => {
     const { schemaPath, stateDir, env } = makeEnv('server')
     const child = Bun.spawn(
       [
@@ -181,20 +200,10 @@ describe('review server', () => {
     const before = parseSavedLayout(readFileSync(registered.layoutPath, 'utf8'))
     if (before.kind !== 'found') throw new Error('No layout file')
 
-    const events = createEventReader(
-      await fetch(`${base}/events/${registered.id}`, { headers: session }),
-    )
-    appendFileSync(
-      schemaPath,
-      '\nTable review_note {\n  id int [pk]\n  film_id int [ref: > film.film_id]\n}\n',
-    )
-    await events.waitFor('changed', 10_000)
-    expect(
-      await (await fetch(`${base}/`, { headers: session })).text(),
-    ).toContain('файл изменился')
-
-    const updated = responseSchema.parse(
-      await (
+    const pageVersion = /data-version="(?<version>[^"]+)"/.exec(pageText)
+      ?.groups?.['version']
+    const postUpdate = async () =>
+      (
         await fetch(`${base}/api/schemas/${registered.id}/update`, {
           method: 'POST',
           headers: {
@@ -204,10 +213,64 @@ describe('review server', () => {
           },
           body: '{}',
         })
-      ).json(),
+      ).json()
+
+    const events = createStateReader(
+      await fetch(`${base}/events/${registered.id}`, { headers: session }),
     )
+    expect(await events.waitFor(() => true, 5000)).toStrictEqual({
+      version: pageVersion ?? '',
+    })
+
+    appendFileSync(
+      schemaPath,
+      '\nTable review_note {\n  id int [pk]\n  film_id int [ref: > film.film_id]\n}\n',
+    )
+    expect(
+      (await events.waitFor((state) => state.banner !== undefined, 10_000))
+        .banner,
+    ).toStrictEqual({ message: 'Файл изменился', actions: ['update'] })
+    expect(
+      await (await fetch(`${base}/`, { headers: session })).text(),
+    ).toContain('файл изменился')
+
+    const updated = responseSchema.parse(await postUpdate())
     expect(updated.outcome.kind).toBe('patched')
-    await events.waitFor('updated', 5000)
+    const delivered = await events.waitFor(
+      (state) => state.version !== pageVersion,
+      5000,
+    )
+    expect(delivered.banner).toBe(undefined)
+
+    const original = readFileSync(schemaPath, 'utf8')
+    writeFileSync(
+      schemaPath,
+      `${original}\n${Array.from(
+        { length: 12 },
+        (_, index) => `Table extra_${index} {\n  id int [pk]\n}\n`,
+      ).join('')}`,
+    )
+    expect(
+      await events.waitFor((state) => state.banner !== undefined, 10_000),
+    ).toStrictEqual({
+      version: delivered.version,
+      banner: { message: 'Файл изменился', actions: ['update'] },
+    })
+    expect(
+      z
+        .object({ outcome: z.object({ kind: z.string() }) })
+        .parse(await postUpdate()).outcome.kind,
+    ).toBe('too-many-changes')
+    const refused = await events.waitFor(
+      (state) => state.banner?.actions.includes('relayout') === true,
+      5000,
+    )
+    expect(refused.version).toBe(delivered.version)
+    expect(refused.banner?.message).toContain('больше трети')
+    writeFileSync(schemaPath, original)
+    expect(
+      await events.waitFor((state) => state.banner === undefined, 10_000),
+    ).toStrictEqual({ version: delivered.version })
     await events.cancel()
     const after = parseSavedLayout(readFileSync(registered.layoutPath, 'utf8'))
     if (after.kind !== 'found') throw new Error('No layout file')

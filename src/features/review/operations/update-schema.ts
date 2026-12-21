@@ -6,20 +6,22 @@ import {
   resolveSchemaPath,
 } from '#src/features/layout/index'
 import { renderSvg } from '#src/features/render/index'
+import { getSourceState } from '#src/features/review/model/banner'
 import {
   type ReviewOutcome,
   toReviewOutcome,
 } from '#src/features/review/model/outcome'
+import { getPageState } from '#src/features/review/model/page-state'
 import {
   recordUpdate,
   type ReviewEntry,
 } from '#src/features/review/model/registry'
-import { ReviewEvent } from '#src/features/review/model/routes'
 import { describeLayoutError } from '#src/features/review/model/schema-file'
 import { getSourceHash } from '#src/features/review/model/schema-id'
 
 import type { ReviewDeps } from './deps'
 import { findEntry, patchEntry } from './registry'
+import { runForSchema } from './schema-state'
 
 const reviewLayoutSeed = 1
 
@@ -41,7 +43,7 @@ export function updateSchema(
   deps: ReviewDeps,
   { id, relayout }: UpdateSchemaInput,
 ): Promise<UpdateResult> {
-  return deps.queue.run(`schema:${id}`, async () => {
+  return runForSchema(deps, id, async () => {
     const entry = await findEntry(deps, id)
     if (entry === undefined) return { kind: 'unknown-schema' }
 
@@ -61,7 +63,14 @@ export function updateSchema(
           updatedAt,
         }),
     })
-    deps.events.publish({ id, event: ReviewEvent.Updated })
+    deps.events.publish({
+      id,
+      state: getPageState({
+        entry: updated,
+        svg: await deps.store.readDiagram(id),
+        state: getSourceState({ entry: updated, sourceHash }),
+      }),
+    })
     return { kind: 'updated', entry: updated, outcome, layoutPath }
   })
 }
@@ -107,7 +116,7 @@ async function runLayout(
     return {
       outcome: { kind: 'failed', reason: describeLayoutError(error) },
       layoutPath: undefined,
-      sourceHash: undefined,
+      sourceHash: getSourceHash(source),
     }
   }
 }
