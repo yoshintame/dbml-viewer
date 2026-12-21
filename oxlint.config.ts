@@ -42,13 +42,19 @@ function getModuleIndexOnly(input?: GetModuleIndexOnlyInput) {
   return {
     group: [
       '#src/features/*/**',
-      '!#src/features/*/index',
-      ...(input?.ownSegments.map(
-        (segment) => `!#src/features/${input.ownModule}/${segment}/**`,
-      ) ?? []),
+      ...(input === undefined
+        ? ['!#src/features/*/index']
+        : [
+            ...featureModules
+              .filter((module) => module !== input.ownModule)
+              .map((module) => `!#src/features/${module}/index`),
+            ...input.ownSegments.map(
+              (segment) => `!#src/features/${input.ownModule}/${segment}/**`,
+            ),
+          ]),
     ],
     message:
-      'Import another module only through its index.ts; inside a module, model imports only model and operations import only model.',
+      'Import another module only through its index.ts; inside a module, model imports only model, operations import only model and neither imports the own index.ts.',
   }
 }
 

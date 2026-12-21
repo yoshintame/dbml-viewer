@@ -29,6 +29,7 @@ const probes = {
     "import { getBounds } from '#src/features/layout/model/geometry/index'",
     "import type { Schema } from '#src/features/schema/index'",
     "import { measure } from '#src/shared/probe/index'",
+    "import { inferClusters } from '#src/features/layout/index'",
   ],
   'src/features/bench/operations/probe.ts': [
     "import type { EdgeRouter } from '#src/ports'",
@@ -37,6 +38,7 @@ const probes = {
     "import { getHandPositions } from '../model/hand'",
     "import { layoutSchema } from '#src/features/layout/index'",
     "import { Variant } from '#src/features/bench/model/model'",
+    "import { findFixture } from '#src/features/bench/index'",
   ],
   'src/features/render/index.ts': [
     "export { renderSvg } from './model/svg'",
@@ -60,6 +62,16 @@ const probes = {
     "import { startWorker } from '#src/worker/root'",
     "import { loadAvoid } from '#src/adapters/libavoid/index'",
   ],
+  'src/adapters/fs/probe.ts': [
+    "import type { DiagramStore } from '#src/ports'",
+    "import { parseLayoutFile } from '#src/features/layout/index'",
+    "import { runProfileCommand } from '#src/profile-cli/commands'",
+  ],
+  'src/profile-cli/spikes/probe.ts': [
+    "import { buildRouter } from '#src/adapters/libavoid/index'",
+    "import { getTableRects } from '#src/features/layout/index'",
+    "import { realizeState } from '#src/features/layout/model/optimizer/state'",
+  ],
   'src/cli/main.ts': [
     "import { runCli } from './root'",
     "import { runCommand } from './commands'",
@@ -79,14 +91,17 @@ const probes = {
 const expectedViolations = [
   "src/adapters/elk/probe.ts: no-restricted-imports '#src/features/layout/operations/layout-schema'",
   "src/adapters/elk/probe.ts: no-restricted-imports '#src/worker/root'",
+  "src/adapters/fs/probe.ts: no-restricted-imports '#src/profile-cli/commands'",
   "src/cli/commands.ts: no-restricted-imports '#src/features/layout/model/file'",
   "src/cli/main.ts: no-restricted-imports '#src/adapters/libavoid/index'",
   "src/cli/main.ts: no-restricted-imports './commands'",
   "src/features/bench/operations/probe.ts: no-restricted-imports '#src/adapters/worker-pool/index'",
+  "src/features/bench/operations/probe.ts: no-restricted-imports '#src/features/bench/index'",
   "src/features/bench/operations/probe.ts: no-restricted-imports '#src/features/layout/model/optimizer/state'",
   "src/features/bench/operations/probe.ts: no-restricted-imports '../model/hand'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/adapters/libavoid/index'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/cli/root'",
+  "src/features/layout/model/probe.ts: no-restricted-imports '#src/features/layout/index'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/features/layout/operations/layout-schema'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/features/render/model/svg'",
   "src/features/layout/model/probe.ts: no-restricted-imports '#src/ports'",
@@ -94,6 +109,7 @@ const expectedViolations = [
   "src/features/render/index.ts: no-restricted-imports '#src/features/schema/model/model'",
   'src/features/render/model/probe.ts: no-process-env',
   "src/ports.ts: no-restricted-imports '#src/features/layout/model/optimizer/state'",
+  "src/profile-cli/spikes/probe.ts: no-restricted-imports '#src/features/layout/model/optimizer/state'",
   "src/shared/random/probe.ts: no-restricted-imports '#src/features/schema/index'",
   "src/shared/random/probe.ts: no-restricted-imports '#src/ports'",
 ]
