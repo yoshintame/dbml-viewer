@@ -1,5 +1,4 @@
 export { inferClusters } from './model/analysis/index'
-export { applySchemaEdit, SchemaEdit } from './model/edits'
 export {
   type LayoutFile,
   layoutFileSchema,

@@ -1,5 +1,5 @@
+import { applySchemaEdit, SchemaEdit } from '#src/features/bench/index'
 import {
-  applySchemaEdit,
   createInlinePool,
   type Displacement,
   evaluateLayout,
@@ -10,7 +10,6 @@ import {
   layoutSchema,
   type Metrics,
   type Positions,
-  SchemaEdit,
 } from '#src/features/layout/index'
 import {
   getMovedTables,

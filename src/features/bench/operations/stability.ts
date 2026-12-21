@@ -1,13 +1,12 @@
+import { applySchemaEdit, SchemaEdit } from '#src/features/bench/model/edits'
 import type {
   StabilityReport,
   StabilityResult,
 } from '#src/features/bench/model/model'
 import {
-  applySchemaEdit,
   getDisplacement,
   type LayoutDeps,
   layoutSchema,
-  SchemaEdit,
 } from '#src/features/layout/index'
 import type { Schema } from '#src/features/schema/index'
 

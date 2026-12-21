@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
+import { applySchemaEdit, SchemaEdit } from '#src/features/bench/index'
 import {
-  applySchemaEdit,
   createInlinePool,
   getDisplacement,
   layoutSchema,
-  SchemaEdit,
 } from '#src/features/layout/index'
 import { inferClusters } from '#src/features/layout/model/analysis/index'
 import {
