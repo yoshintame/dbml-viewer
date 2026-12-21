@@ -6,12 +6,17 @@ import {
   getObstacleRect,
 } from '#src/adapters/libavoid/index'
 import {
-  getFieldRowOffset,
+  getEndAnchors,
+  getEndOffset,
   getTableRects,
   type Positions,
   type Rect,
 } from '#src/features/layout/index'
-import type { Schema } from '#src/features/schema/index'
+import {
+  getRefEndKey,
+  type RefEnd,
+  type Schema,
+} from '#src/features/schema/index'
 
 enum PinSide {
   Left = 'L',
@@ -52,17 +57,18 @@ export function getRoutingScene({
   )
   const pins: ScenePin[] = []
   const classIdByPort = new Map<string, number>()
+  const anchors = getEndAnchors(schema)
 
-  function getEnd(tableId: string, fieldIndex: number) {
-    const shapeIndex = shapeIndexByTable.get(tableId)
-    const rect = rectsByTable.get(tableId)
+  function getEnd(end: RefEnd) {
+    const shapeIndex = shapeIndexByTable.get(end.tableId)
+    const rect = rectsByTable.get(end.tableId)
     if (shapeIndex === undefined || rect === undefined)
-      throw new Error(`Unknown table ${tableId}`)
-    const key = `${tableId}#${fieldIndex}`
+      throw new Error(`Unknown table ${end.tableId}`)
+    const key = getRefEndKey(end)
     const existing = classIdByPort.get(key)
     if (existing !== undefined) return { shapeIndex, classId: existing }
     const classId = classIdByPort.size + 1
-    const y = getFieldRowOffset(fieldIndex) / rect.height
+    const y = getEndOffset({ anchors, end }) / rect.height
     for (const side of [PinSide.Left, PinSide.Right])
       pins.push({ shapeIndex, classId, y, side })
     classIdByPort.set(key, classId)
@@ -70,8 +76,8 @@ export function getRoutingScene({
   }
 
   const connectors = schema.refs.map((ref) => ({
-    source: getEnd(ref.source.tableId, ref.source.fieldIndex),
-    target: getEnd(ref.target.tableId, ref.target.fieldIndex),
+    source: getEnd(ref.source),
+    target: getEnd(ref.target),
   }))
 
   return {

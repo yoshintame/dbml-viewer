@@ -36,7 +36,7 @@ function makeJunctionSchema() {
         source: {
           ...makeRef({ id: 'r1', from: 'PlaylistTrack', to: 'Playlist' })
             .source,
-          fieldIndex: 0,
+          fieldIndexes: [0],
         },
       },
       makeRef({ id: 'r2', from: 'PlaylistTrack', to: 'Track' }),

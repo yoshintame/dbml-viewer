@@ -1,4 +1,5 @@
 import type {
+  EndAnchors,
   Point,
   Positions,
 } from '#src/features/layout/model/geometry/index'
@@ -24,21 +25,30 @@ export const defaultRouteOptions: RouteOptions = {
   nudgedFallback: true,
 }
 
-interface RouteEdgesInput extends RouteLayoutInput, RouteOptions {}
+interface RouteEdgesInput extends RouteLayoutInput, RouteOptions {
+  anchors?: EndAnchors | undefined
+}
 
 export type RouteEdges = (input: RouteEdgesInput) => RoutedEdge[]
 
 interface GetRouteLayoutInput {
   routeEdges: RouteEdges
   options?: RouteOptions | undefined
+  anchors?: EndAnchors | undefined
 }
 
 export function getRouteLayout({
   routeEdges,
   options = defaultRouteOptions,
+  anchors,
 }: GetRouteLayoutInput): RouteLayout {
   return ({ schema, positions }) =>
-    routeEdges({ schema, positions, nudgedFallback: options.nudgedFallback })
+    routeEdges({
+      schema,
+      positions,
+      nudgedFallback: options.nudgedFallback,
+      anchors,
+    })
 }
 
 export const routingConfig = {

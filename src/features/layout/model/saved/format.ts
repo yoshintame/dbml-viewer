@@ -26,10 +26,15 @@ const savedClusterSchema = rectSchema.extend({
   tables: z.array(z.string()),
 })
 
-const savedRefEndSchema = z.object({
-  table: z.string(),
-  field: z.string(),
-})
+export const savedRefEndSchema = z.union([
+  z.object({
+    table: z.string(),
+    fields: z.array(z.string()).min(1),
+  }),
+  z
+    .object({ table: z.string(), field: z.string() })
+    .transform(({ table, field }) => ({ table, fields: [field] })),
+])
 
 const savedRefSchema = z.object({
   source: savedRefEndSchema,

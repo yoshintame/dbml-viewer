@@ -1,5 +1,6 @@
 import type {
   DiagramFile,
+  EndAnchors,
   EvaluatePositionsJob,
   EvaluateStatesJob,
   FullCandidate,
@@ -35,6 +36,7 @@ export interface EdgeRouter {
     schema: Schema
     positions: Positions
     nudgedFallback: boolean
+    anchors?: EndAnchors | undefined
   }) => RoutedEdge[]
 }
 

@@ -211,7 +211,7 @@ describe('hard metrics', () => {
           source: { ...makeRef({ id: 'r3', from: 'c', to: 'hub' }).source },
           target: {
             ...makeRef({ id: 'r3', from: 'c', to: 'hub' }).target,
-            fieldIndex: 2,
+            fieldIndexes: [2],
           },
         },
       ],

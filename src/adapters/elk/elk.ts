@@ -4,9 +4,11 @@ import ELK, {
   type ElkPort,
   type LayoutOptions,
 } from 'elkjs/lib/elk.bundled.js'
+import { sortBy } from 'es-toolkit'
 
 import {
-  getFieldRowOffset,
+  getEndAnchors,
+  getEndOffset,
   getTableHeight,
   getTableWidth,
   groupInsets,
@@ -14,7 +16,12 @@ import {
   type Positions,
   Side,
 } from '#src/features/layout/index'
-import type { Schema, Table } from '#src/features/schema/index'
+import {
+  getRefEndKey,
+  type RefEnd,
+  type Schema,
+  type Table,
+} from '#src/features/schema/index'
 import type { StartLayouts } from '#src/ports'
 
 const elk = new ELK()
@@ -34,44 +41,51 @@ export function createElkStartLayouts() {
 }
 
 async function layoutWithElkLayered(schema: Schema): Promise<Positions> {
-  const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
   const tableNodes = new Map(
     schema.tables.map((table) => [table.id, getLayeredTableNode(table)]),
   )
-  const portIds = new Set<string>()
+  const portsById = new Map<string, LayeredPort>()
+  const anchors = getEndAnchors(schema)
 
   for (const ref of schema.refs) {
     if (ref.source.tableId === ref.target.tableId) continue
-    portIds.add(getPortId({ ...ref.target, side: Side.Right }))
-    portIds.add(getPortId({ ...ref.source, side: Side.Left }))
+    for (const { end, side } of [
+      { end: ref.target, side: Side.Right },
+      { end: ref.source, side: Side.Left },
+    ])
+      portsById.set(getPortId({ end, side }), {
+        tableId: end.tableId,
+        offset: getEndOffset({ anchors, end }),
+        side,
+      })
   }
 
-  for (const [tableId, node] of tableNodes) {
-    const table = tablesById.get(tableId)
-    if (table === undefined) continue
-    node.ports = table.fields.flatMap((_, fieldIndex) =>
-      [Side.Left, Side.Right].flatMap((side) => {
-        const id = getPortId({ tableId, fieldIndex, side })
-        if (!portIds.has(id)) return []
-        const port: ElkPort = {
-          id,
-          width: 1,
-          height: 1,
-          x: side === Side.Left ? -1 : (node.width ?? 0),
-          y: getFieldRowOffset(fieldIndex),
-          layoutOptions: { 'elk.port.side': elkPortSides[side] },
-        }
-        return [port]
-      }),
+  const ports = sortBy(
+    [...portsById].map(([id, port]) => ({ id, ...port })),
+    [(port) => port.offset, (port) => sideOrder[port.side]],
+  )
+  for (const [tableId, node] of tableNodes)
+    node.ports = ports.flatMap(({ id, ...port }): ElkPort[] =>
+      port.tableId === tableId
+        ? [
+            {
+              id,
+              width: 1,
+              height: 1,
+              x: port.side === Side.Left ? -1 : (node.width ?? 0),
+              y: port.offset,
+              layoutOptions: { 'elk.port.side': elkPortSides[port.side] },
+            },
+          ]
+        : [],
     )
-  }
 
   const edges: ElkExtendedEdge[] = schema.refs
     .filter((ref) => ref.source.tableId !== ref.target.tableId)
     .map((ref) => ({
       id: ref.id,
-      sources: [getPortId({ ...ref.target, side: Side.Right })],
-      targets: [getPortId({ ...ref.source, side: Side.Left })],
+      sources: [getPortId({ end: ref.target, side: Side.Right })],
+      targets: [getPortId({ end: ref.source, side: Side.Left })],
     }))
 
   const layeredOptions: LayoutOptions = {
@@ -246,14 +260,24 @@ function getLayeredTableNode(table: Table): ElkNode {
   }
 }
 
-interface GetPortIdInput {
+interface LayeredPort {
   tableId: string
-  fieldIndex: number
+  offset: number
   side: Side
 }
 
-function getPortId({ tableId, fieldIndex, side }: GetPortIdInput) {
-  return `${tableId}#${fieldIndex}#${side}`
+const sideOrder = {
+  [Side.Left]: 0,
+  [Side.Right]: 1,
+} as const satisfies Record<Side, number>
+
+interface GetPortIdInput {
+  end: RefEnd
+  side: Side
+}
+
+function getPortId({ end, side }: GetPortIdInput) {
+  return `${getRefEndKey(end)}#${side}`
 }
 
 function getGroupNodeId(groupId: string) {

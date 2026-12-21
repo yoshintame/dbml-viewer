@@ -5,6 +5,12 @@ export {
   Side,
   tableGeometry,
 } from './model'
+export {
+  type EndAnchors,
+  getEndAnchors,
+  getEndOffset,
+  getEndSpan,
+} from './anchors'
 export { getBounds, getDiagramBounds, getRectIntersectionArea } from './bounds'
 export {
   type ClusterBox,
@@ -17,7 +23,6 @@ export {
   noInsets,
 } from './groups'
 export {
-  getFieldRowOffset,
   getPort,
   getTableHeight,
   getTableRect,

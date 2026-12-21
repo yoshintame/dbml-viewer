@@ -15,3 +15,8 @@ export {
   getForeignKeyTargetsByField,
 } from './model/foreign-keys'
 export { getTableId, parseDbml } from './model/parse'
+export {
+  getEndFieldNames,
+  getRefEndKey,
+  isCompositeEnd,
+} from './model/ref-ends'

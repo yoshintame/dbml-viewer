@@ -2,7 +2,9 @@ import { type Avoid, AvoidLib, type ConnRef, type Router } from 'libavoid-js'
 
 import {
   countSharedSegments,
-  getFieldRowOffset,
+  type EndAnchors,
+  getEndAnchors,
+  getEndOffset,
   getSegments,
   getTableRects,
   isAxisAligned,
@@ -16,7 +18,11 @@ import {
   Side,
   simplifyPolyline,
 } from '#src/features/layout/index'
-import type { Schema } from '#src/features/schema/index'
+import {
+  getRefEndKey,
+  type RefEnd,
+  type Schema,
+} from '#src/features/schema/index'
 import type { EdgeRouter } from '#src/ports'
 import { countProbe, measure, recordProbe } from '#src/shared/probe/index'
 import { hashText } from '#src/shared/random/index'
@@ -55,8 +61,14 @@ export function createLibavoidRouter(
     crashedPasses,
   }
   return {
-    routeEdges: ({ schema, positions, nudgedFallback }) =>
-      routeWithLibavoid({ guard, schema, positions, nudgedFallback }),
+    routeEdges: ({ schema, positions, nudgedFallback, anchors }) =>
+      routeWithLibavoid({
+        guard,
+        schema,
+        positions,
+        nudgedFallback,
+        anchors: anchors ?? getEndAnchors(schema),
+      }),
     getCrashedPasses: () => [...crashedPasses],
   } satisfies LibavoidRouter
 }
@@ -71,6 +83,7 @@ interface RouteWithLibavoidInput {
   avoid: Avoid
   schema: Schema
   positions: Positions
+  anchors: EndAnchors
 }
 
 interface RouteWithLibavoidOptionsInput {
@@ -78,6 +91,7 @@ interface RouteWithLibavoidOptionsInput {
   schema: Schema
   positions: Positions
   nudgedFallback: boolean
+  anchors: EndAnchors
 }
 
 function routeWithLibavoid({
@@ -85,9 +99,16 @@ function routeWithLibavoid({
   schema,
   positions,
   nudgedFallback,
+  anchors,
 }: RouteWithLibavoidOptionsInput): RoutedEdge[] {
   return measure('libavoid.layout', () => {
-    const edges = routeWithPasses({ guard, schema, positions, nudgedFallback })
+    const edges = routeWithPasses({
+      guard,
+      schema,
+      positions,
+      nudgedFallback,
+      anchors,
+    })
     return measure('libavoid.reorder-channels', () =>
       reorderChannels({ schema, positions, edges }),
     )
@@ -99,6 +120,7 @@ function routeWithPasses({
   schema,
   positions,
   nudgedFallback,
+  anchors,
 }: RouteWithLibavoidOptionsInput): RoutedEdge[] {
   const { avoid } = guard
   const bundled = measure('libavoid.bundled-pass', () =>
@@ -112,9 +134,10 @@ function routeWithPasses({
           avoid,
           schema,
           positions,
+          anchors,
           bundleCommonPorts: true,
         }),
-      fallback: () => routeManhattan({ schema, positions }),
+      fallback: () => routeManhattan({ schema, positions, anchors }),
     }),
   )
   if (!nudgedFallback) return bundled
@@ -134,6 +157,7 @@ function routeWithPasses({
           avoid,
           schema,
           positions,
+          anchors,
           bundleCommonPorts: false,
         }),
       fallback: () => bundled,
@@ -197,10 +221,8 @@ function getPassKey({ pass, schema, positions }: GetPassKeyInput) {
   const scene = JSON.stringify([
     [...getTableRects({ schema, positions })],
     schema.refs.map(({ source, target }) => [
-      source.tableId,
-      source.fieldIndex,
-      target.tableId,
-      target.fieldIndex,
+      getRefEndKey(source),
+      getRefEndKey(target),
     ]),
   ])
   return `${pass}:${hashText(scene)}`
@@ -214,6 +236,7 @@ function routeWithBuffers({
   avoid,
   schema,
   positions,
+  anchors,
   bundleCommonPorts,
 }: RouteWithBuffersInput): RoutedEdge[] {
   let edges: AttemptedEdge[] = []
@@ -223,6 +246,7 @@ function routeWithBuffers({
         avoid,
         schema,
         positions,
+        anchors,
         bufferDistance,
         bundleCommonPorts,
       }),
@@ -239,7 +263,10 @@ function routeWithBuffers({
   countProbe({ name: 'libavoid.manhattan-fallbacks', value: 1 })
 
   const fallbackByRef = new Map(
-    routeManhattan({ schema, positions }).map((edge) => [edge.refId, edge]),
+    routeManhattan({ schema, positions, anchors }).map((edge) => [
+      edge.refId,
+      edge,
+    ]),
   )
   return edges.map(({ refId, points }) =>
     invalidRefIds.has(refId)
@@ -271,6 +298,7 @@ function routeOnce({
   avoid,
   schema,
   positions,
+  anchors,
   bufferDistance,
   bundleCommonPorts,
 }: RouteOnceInput): AttemptedEdge[] {
@@ -280,6 +308,7 @@ function routeOnce({
   const { router, connectors } = buildRouter({
     avoid,
     schema,
+    anchors,
     rectsByTable,
     settings: {
       ...defaultRouterSettings,
@@ -348,6 +377,7 @@ interface RoutedConnector {
 interface BuildRouterInput {
   avoid: Avoid
   schema: Schema
+  anchors?: EndAnchors | undefined
   rectsByTable: Map<string, Rect>
   settings: RouterSettings
 }
@@ -355,6 +385,7 @@ interface BuildRouterInput {
 export function buildRouter({
   avoid,
   schema,
+  anchors = getEndAnchors(schema),
   rectsByTable,
   settings,
 }: BuildRouterInput) {
@@ -374,16 +405,16 @@ export function buildRouter({
   )
   const pinClassByPort = new Map<string, number>()
 
-  function getPinClass(tableId: string, fieldIndex: number) {
-    const key = `${tableId}#${fieldIndex}`
+  function getPinClass(end: RefEnd) {
+    const key = getRefEndKey(end)
     const existing = pinClassByPort.get(key)
     if (existing !== undefined) return existing
-    const shape = shapesByTable.get(tableId)
-    const rect = rectsByTable.get(tableId)
+    const shape = shapesByTable.get(end.tableId)
+    const rect = rectsByTable.get(end.tableId)
     if (shape === undefined || rect === undefined)
-      throw new Error(`Unknown table ${tableId}`)
+      throw new Error(`Unknown table ${end.tableId}`)
     const classId = pinClassByPort.size + 1
-    const y = getFieldRowOffset(fieldIndex)
+    const y = getEndOffset({ anchors, end })
     for (const side of [Side.Left, Side.Right]) {
       const pin = shape.addPin({
         classId,
@@ -409,11 +440,11 @@ export function buildRouter({
     const connector = router.addConnector(
       {
         shape: sourceShape,
-        pin: getPinClass(ref.source.tableId, ref.source.fieldIndex),
+        pin: getPinClass(ref.source),
       },
       {
         shape: targetShape,
-        pin: getPinClass(ref.target.tableId, ref.target.fieldIndex),
+        pin: getPinClass(ref.target),
       },
     )
     return { refId: ref.id, connector }

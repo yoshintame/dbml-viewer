@@ -68,10 +68,14 @@ function addTable(schema: Schema): Schema {
   }
   const ref: Ref = {
     id: 'ref-edit-added-table',
-    source: { tableId: table.id, fieldIndex: 1, cardinality: Cardinality.Many },
+    source: {
+      tableId: table.id,
+      fieldIndexes: [1],
+      cardinality: Cardinality.Many,
+    },
     target: {
       tableId: hub.id,
-      fieldIndex: pkIndex,
+      fieldIndexes: [pkIndex],
       cardinality: Cardinality.One,
     },
   }
@@ -110,12 +114,12 @@ function addRef(schema: Schema): Schema {
     id: 'ref-edit-added-ref',
     source: {
       tableId: source.id,
-      fieldIndex: source.fields.length - 1,
+      fieldIndexes: [source.fields.length - 1],
       cardinality: Cardinality.Many,
     },
     target: {
       tableId: hub.id,
-      fieldIndex: pkIndex,
+      fieldIndexes: [pkIndex],
       cardinality: Cardinality.One,
     },
   }
@@ -184,7 +188,7 @@ function deleteField(schema: Schema): Schema {
     schema.refs.flatMap((ref) =>
       [ref.source, ref.target]
         .filter((end) => end.tableId === target.id)
-        .map((end) => end.fieldIndex),
+        .flatMap((end) => end.fieldIndexes),
     ),
   )
   const fieldIndex = target.fields.findIndex((field, index) =>
@@ -194,9 +198,12 @@ function deleteField(schema: Schema): Schema {
 
   const shift = (end: Ref['source']) =>
     end.tableId === target.id
-      ? end.fieldIndex > fieldIndex
-        ? { ...end, fieldIndex: end.fieldIndex - 1 }
-        : end
+      ? {
+          ...end,
+          fieldIndexes: end.fieldIndexes.map((index) =>
+            index > fieldIndex ? index - 1 : index,
+          ),
+        }
       : end
   return {
     ...schema,

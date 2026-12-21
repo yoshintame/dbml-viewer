@@ -1,4 +1,7 @@
-import type { Positions } from '#src/features/layout/model/geometry/index'
+import {
+  getEndAnchors,
+  type Positions,
+} from '#src/features/layout/model/geometry/index'
 import type { Metrics } from '#src/features/layout/model/metrics/index'
 import {
   getBestScoreIndex,
@@ -32,6 +35,7 @@ export async function insertPinned(
   { schema, base, tableIds, shortlistSize }: InsertPinnedInput,
 ): Promise<PinnedInsertion> {
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
+  const anchors = getEndAnchors(schema)
   let positions: Positions = new Map(base)
   let best: { total: number; metrics: Metrics } | undefined
   let candidates = 0
@@ -62,12 +66,14 @@ export async function insertPinned(
         ? layouts
         : shortlistByCheapScore({
             schema: placedSchema,
+            anchors,
             layouts,
             keep: shortlistSize,
           })
     const scores = await pool.evaluatePositions({
       schema: placedSchema,
       layouts: shortlisted,
+      anchors,
     })
     const bestIndex = getBestScoreIndex(scores)
     const layout = shortlisted[bestIndex]

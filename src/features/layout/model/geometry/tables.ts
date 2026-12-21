@@ -77,13 +77,13 @@ export function getFieldRowOffset(fieldIndex: number) {
 
 interface GetPortInput {
   rect: Rect
-  fieldIndex: number
+  offset: number
   side: Side
 }
 
-export function getPort({ rect, fieldIndex, side }: GetPortInput): Point {
+export function getPort({ rect, offset, side }: GetPortInput): Point {
   return {
     x: side === Side.Left ? rect.x : rect.x + rect.width,
-    y: rect.y + getFieldRowOffset(fieldIndex),
+    y: rect.y + offset,
   }
 }

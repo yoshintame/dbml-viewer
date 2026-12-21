@@ -270,9 +270,18 @@ describe('schema edits', () => {
     expect(changed.map((table) => table.id)).toEqual(['film'])
     for (const ref of edited.refs) {
       const original = schema.refs.find((candidate) => candidate.id === ref.id)
-      const fieldName = (end: typeof ref.source, tables: Schema['tables']) =>
-        tables.find((table) => table.id === end.tableId)?.fields[end.fieldIndex]
-          ?.name
+      const fieldName = (
+        end: typeof ref.source,
+        tables: Schema['tables'],
+      ): string | undefined =>
+        end.fieldIndexes
+          .map(
+            (fieldIndex) =>
+              tables.find((table) => table.id === end.tableId)?.fields[
+                fieldIndex
+              ]?.name,
+          )
+          .join(',')
       expect([
         fieldName(ref.source, edited.tables),
         fieldName(ref.target, edited.tables),

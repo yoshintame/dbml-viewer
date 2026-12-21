@@ -426,9 +426,9 @@ function getRenameSignature({
   candidate,
   getForeignEnd,
 }: GetRenameSignatureInput) {
-  const getEnd = ({ table, field }: SavedRef['source']) => [
+  const getEnd = ({ table, fields }: SavedRef['source']) => [
     table === candidate.id ? ['self'] : getForeignEnd(table),
-    field,
+    fields,
   ]
   return JSON.stringify([
     candidate.fieldsHash,
@@ -466,9 +466,9 @@ interface RenameRefsInput {
 
 function renameRefs({ refs, renamedFrom }: RenameRefsInput): SavedRef[] {
   const renamedTo = invertRenames(renamedFrom)
-  const getEnd = ({ table, field }: SavedRef['source']) => ({
+  const getEnd = ({ table, fields }: SavedRef['source']) => ({
     table: renamedTo.get(table) ?? table,
-    field,
+    fields,
   })
   return refs.map(({ source, target }) => ({
     source: getEnd(source),

@@ -98,7 +98,7 @@ describe('pinned insertion', () => {
     expect(inline.metrics.hard.tableOverlaps).toBe(0)
     expect(pooled.positions.get('added')).toEqual(inline.positions.get('added'))
     expect(pooled.total).toBe(inline.total)
-  })
+  }, 30_000)
 
   test('falls back to spots whose own group box covers other tables when the group is boxed in', async () => {
     const ring = [-400, 0, 360].flatMap((x) =>

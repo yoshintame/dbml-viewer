@@ -1,4 +1,7 @@
 import {
+  type EndAnchors,
+  getEndAnchors,
+  getEndOffset,
   getPort,
   getTableRects,
   type Point,
@@ -14,25 +17,29 @@ import { simplifyPolyline } from './polyline'
 interface RouteManhattanInput {
   schema: Schema
   positions: Positions
+  anchors?: EndAnchors | undefined
 }
 
 export function routeManhattan({
   schema,
   positions,
+  anchors = getEndAnchors(schema),
 }: RouteManhattanInput): RoutedEdge[] {
   const rectsByTable = getTableRects({ schema, positions })
   return schema.refs.map((ref) => ({
     refId: ref.id,
-    points: getManhattanRoute({ ref, rectsByTable }),
+    points: getManhattanRoute({ anchors, ref, rectsByTable }),
   }))
 }
 
 interface GetManhattanRouteInput {
+  anchors: EndAnchors
   ref: Ref
   rectsByTable: Map<string, Rect>
 }
 
 function getManhattanRoute({
+  anchors,
   ref,
   rectsByTable,
 }: GetManhattanRouteInput): Point[] {
@@ -44,12 +51,12 @@ function getManhattanRoute({
   const sides = getFacingSides(source, target)
   const start = getPort({
     rect: source,
-    fieldIndex: ref.source.fieldIndex,
+    offset: getEndOffset({ anchors, end: ref.source }),
     side: sides.source,
   })
   const end = getPort({
     rect: target,
-    fieldIndex: ref.target.fieldIndex,
+    offset: getEndOffset({ anchors, end: ref.target }),
     side: sides.target,
   })
   const channelX =

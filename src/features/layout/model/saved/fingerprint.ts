@@ -1,4 +1,9 @@
-import type { RefEnd, Schema, Table } from '#src/features/schema/index'
+import {
+  getEndFieldNames,
+  type RefEnd,
+  type Schema,
+  type Table,
+} from '#src/features/schema/index'
 import { hashText } from '#src/shared/random/index'
 
 import { layoutVersions, type SavedRef } from './format'
@@ -16,7 +21,10 @@ export function getSchemaFingerprint(schema: Schema) {
       engine: layoutVersions.engine,
       sizing: layoutVersions.sizing,
       tables,
-      refs: getSchemaRefs(schema),
+      refs: getSchemaRefs(schema).map(({ source, target }) => ({
+        source: getFingerprintEnd(source),
+        target: getFingerprintEnd(target),
+      })),
     }),
   )
 }
@@ -29,16 +37,27 @@ export function getFieldsHash(table: Table) {
 
 export function getSchemaRefs(schema: Schema): SavedRef[] {
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
-  const getEnd = ({ tableId, fieldIndex }: RefEnd) => ({
-    table: tableId,
-    field: tablesById.get(tableId)?.fields[fieldIndex]?.name ?? '',
-  })
   return sortRefs(
     schema.refs.map((ref) => ({
-      source: getEnd(ref.source),
-      target: getEnd(ref.target),
+      source: toSavedRefEnd({ tablesById, end: ref.source }),
+      target: toSavedRefEnd({ tablesById, end: ref.target }),
     })),
   )
+}
+
+interface ToSavedRefEndInput {
+  tablesById: Map<string, Table>
+  end: RefEnd
+}
+
+export function toSavedRefEnd({
+  tablesById,
+  end,
+}: ToSavedRefEndInput): SavedRef['source'] {
+  return {
+    table: end.tableId,
+    fields: getEndFieldNames({ table: tablesById.get(end.tableId), end }),
+  }
 }
 
 function sortRefs(refs: SavedRef[]) {
@@ -55,10 +74,20 @@ export function isSameRefs(a: SavedRef[], b: SavedRef[]) {
 function getRefKey({ source, target }: SavedRef) {
   return JSON.stringify([
     source.table,
-    source.field,
+    getFieldsToken(source.fields),
     target.table,
-    target.field,
+    getFieldsToken(target.fields),
   ])
+}
+
+function getFingerprintEnd({ table, fields }: SavedRef['source']) {
+  const field = getFieldsToken(fields)
+  return typeof field === 'string' ? { table, field } : { table, fields }
+}
+
+function getFieldsToken(fields: string[]) {
+  const [first, ...rest] = fields
+  return first !== undefined && rest.length === 0 ? first : fields
 }
 
 export function compareText(a: string, b: string) {

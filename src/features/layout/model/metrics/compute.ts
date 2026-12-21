@@ -4,7 +4,7 @@ import {
   getAxisSegments,
   getClusterBoxes,
   getDiagramBounds,
-  getFieldRowOffset,
+  getEndSpan,
   getGroupBoxes,
   getRectIntersectionArea,
   getSegmentLength,
@@ -266,9 +266,11 @@ function isOnFieldRow({ point, refEnd, rectsByTable }: IsOnFieldRowInput) {
   const onSide = [rect.x, rect.x + rect.width].some(
     (x) => Math.abs(point.x - x) < geometryTolerance,
   )
-  const rowCenter = rect.y + getFieldRowOffset(refEnd.fieldIndex)
-  const withinRow = Math.abs(point.y - rowCenter) <= tableGeometry.rowHeight / 2
-  return onSide ? withinRow : false
+  const { top, bottom } = getEndSpan(refEnd)
+  const reach = tableGeometry.rowHeight / 2
+  const withinRows =
+    point.y >= rect.y + top - reach ? point.y <= rect.y + bottom + reach : false
+  return onSide ? withinRows : false
 }
 
 function countCrossings(segmentsByEdge: Segment[][]) {

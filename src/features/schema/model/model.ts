@@ -25,7 +25,7 @@ export interface Table {
 
 export interface RefEnd {
   tableId: string
-  fieldIndex: number
+  fieldIndexes: number[]
   cardinality: Cardinality
 }
 

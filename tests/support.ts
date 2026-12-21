@@ -54,8 +54,8 @@ interface MakeRefInput {
 export function makeRef({ id, from, to }: MakeRefInput): Ref {
   return {
     id,
-    source: { tableId: from, fieldIndex: 1, cardinality: Cardinality.Many },
-    target: { tableId: to, fieldIndex: 0, cardinality: Cardinality.One },
+    source: { tableId: from, fieldIndexes: [1], cardinality: Cardinality.Many },
+    target: { tableId: to, fieldIndexes: [0], cardinality: Cardinality.One },
   }
 }
 

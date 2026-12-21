@@ -113,7 +113,9 @@ function getJunctionParents({ schema, table }: GetJunctionParentsInput) {
     ref.source.tableId === table.id ? ref.target.tableId !== table.id : false,
   )
   const parents = [...new Set(outgoing.map((ref) => ref.target.tableId))]
-  const foreignKeyFields = new Set(outgoing.map((ref) => ref.source.fieldIndex))
+  const foreignKeyFields = new Set(
+    outgoing.flatMap((ref) => ref.source.fieldIndexes),
+  )
   const isMostlyForeignKeys =
     foreignKeyFields.size * 2 >= Math.max(1, table.fields.length)
   return parents.length >= 2 ? (isMostlyForeignKeys ? parents : []) : []

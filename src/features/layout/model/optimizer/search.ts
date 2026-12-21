@@ -1,4 +1,7 @@
-import type { Positions } from '#src/features/layout/model/geometry/index'
+import type {
+  EndAnchors,
+  Positions,
+} from '#src/features/layout/model/geometry/index'
 import {
   evaluateLayout,
   type Metrics,
@@ -160,6 +163,7 @@ export function evaluateStatesJob({
 export interface EvaluatePositionsJob {
   schema: Schema
   layouts: Positions[]
+  anchors?: EndAnchors | undefined
 }
 
 export interface PositionsScore {
@@ -177,7 +181,7 @@ export function evaluatePositionsJob({
   job,
   routeEdges,
 }: EvaluatePositionsJobInput): PositionsScore[] {
-  const route = getRouteLayout({ routeEdges })
+  const route = getRouteLayout({ routeEdges, anchors: job.anchors })
   return job.layouts.map((positions) =>
     measure('full.eval', () => {
       const { score, metrics, edges } = evaluateLayout({

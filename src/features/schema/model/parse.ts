@@ -99,16 +99,20 @@ function getRefEnd({ endpoint, tablesById }: GetRefEndInput): RefEnd {
   const table = tablesById.get(tableId)
   if (table === undefined)
     throw new Error(`Ref points at unknown table ${tableId}`)
-  const fieldName = endpoint.fieldNames[0]
-  const fieldIndex = table.fields.findIndex((field) => field.name === fieldName)
-  if (fieldIndex < 0)
-    throw new Error(
-      `Ref points at unknown field ${tableId}.${String(fieldName)}`,
+  const fieldIndexes = endpoint.fieldNames.map((fieldName) => {
+    const fieldIndex = table.fields.findIndex(
+      (field) => field.name === fieldName,
     )
+    if (fieldIndex < 0)
+      throw new Error(`Ref points at unknown field ${tableId}.${fieldName}`)
+    return fieldIndex
+  })
+  if (fieldIndexes.length === 0)
+    throw new Error(`Ref points at no field of ${tableId}`)
   const cardinality = match(endpoint.relation)
     .with('*', () => Cardinality.Many)
     .otherwise(() => Cardinality.One)
-  return { tableId, fieldIndex, cardinality }
+  return { tableId, fieldIndexes, cardinality }
 }
 
 const fieldTypeSchema = z.object({ type_name: z.string() })

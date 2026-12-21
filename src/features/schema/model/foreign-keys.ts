@@ -1,8 +1,9 @@
 import { Cardinality, type Ref, type RefEnd, type Schema } from './model'
+import { getEndFieldNames } from './ref-ends'
 
 export interface ForeignKeyTarget {
   table: string
-  field: string
+  fields: string[]
 }
 
 export function getForeignKeyTargetsByField(schema: Schema) {
@@ -12,16 +13,15 @@ export function getForeignKeyTargetsByField(schema: Schema) {
   for (const ref of schema.refs) {
     const { from, to } = getForeignKeyDirection(ref)
     const toTable = tablesById.get(to.tableId)
-    const toField = toTable?.fields[to.fieldIndex]
-    if (toTable === undefined || toField === undefined) continue
-    const key = getFieldKey({
-      tableId: from.tableId,
-      fieldIndex: from.fieldIndex,
-    })
-    targetsByField.set(key, [
-      ...(targetsByField.get(key) ?? []),
-      { table: toTable.name, field: toField.name },
-    ])
+    if (toTable === undefined) continue
+    const fields = getEndFieldNames({ table: toTable, end: to })
+    for (const fieldIndex of new Set(from.fieldIndexes)) {
+      const key = getFieldKey({ tableId: from.tableId, fieldIndex })
+      targetsByField.set(key, [
+        ...(targetsByField.get(key) ?? []),
+        { table: toTable.name, fields },
+      ])
+    }
   }
 
   return targetsByField

@@ -1,4 +1,4 @@
-import type { Schema } from '#src/features/schema/index'
+import { getRefEndKey, type Schema } from '#src/features/schema/index'
 
 import type { RoutedEdge } from './model'
 
@@ -13,9 +13,7 @@ export function getPortsByEdge({ schema, edges }: GetPortsByEdgeInput) {
     const ref = refsById.get(edge.refId)
     return ref === undefined
       ? []
-      : [ref.source, ref.target].map(
-          ({ tableId, fieldIndex }) => `${tableId}#${fieldIndex}`,
-        )
+      : [ref.source, ref.target].map((end) => getRefEndKey(end))
   })
 }
 

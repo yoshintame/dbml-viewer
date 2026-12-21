@@ -2,6 +2,7 @@ import { match } from 'ts-pattern'
 
 import {
   type ClusterBox,
+  type EndAnchors,
   getBounds,
   getClusterBoxes,
   getGroupBoxes,
@@ -118,12 +119,14 @@ export function getPlacedSchema({
 
 interface ShortlistByCheapScoreInput {
   schema: Schema
+  anchors: EndAnchors
   layouts: Positions[]
   keep: number
 }
 
 export function shortlistByCheapScore({
   schema,
+  anchors,
   layouts,
   keep,
 }: ShortlistByCheapScoreInput) {
@@ -134,7 +137,7 @@ export function shortlistByCheapScore({
       cheap: evaluateLayout({
         schema,
         positions,
-        route: routeManhattan,
+        route: (input) => routeManhattan({ ...input, anchors }),
         weights: cheapScoreWeights,
       }).score.total,
     }))

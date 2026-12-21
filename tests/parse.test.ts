@@ -37,7 +37,7 @@ TableGroup core_group {
 }
 `
 
-test('parsing qualifies non-public table ids, maps cardinalities, uses the first field of composite refs and keeps groups', () => {
+test('parsing qualifies non-public table ids, maps cardinalities, keeps every field of composite refs and keeps groups', () => {
   const schema = parseDbml({ name: 'sample', source })
 
   expect(schema).toEqual({
@@ -84,12 +84,12 @@ test('parsing qualifies non-public table ids, maps cardinalities, uses the first
         id: 'ref-0',
         source: {
           tableId: 'core.account',
-          fieldIndex: 1,
+          fieldIndexes: [1],
           cardinality: Cardinality.Many,
         },
         target: {
           tableId: 'users',
-          fieldIndex: 0,
+          fieldIndexes: [0],
           cardinality: Cardinality.One,
         },
       },
@@ -97,12 +97,12 @@ test('parsing qualifies non-public table ids, maps cardinalities, uses the first
         id: 'ref-1',
         source: {
           tableId: 'users',
-          fieldIndex: 1,
+          fieldIndexes: [1, 2],
           cardinality: Cardinality.One,
         },
         target: {
           tableId: 'core.audit',
-          fieldIndex: 1,
+          fieldIndexes: [1, 2],
           cardinality: Cardinality.One,
         },
       },
@@ -229,12 +229,12 @@ Ref: c.b_id <> b.id
     expect(
       schema.refs.map((ref) => {
         const { from, to } = getForeignKeyDirection(ref)
-        return [from.tableId, from.fieldIndex, to.tableId, to.fieldIndex]
+        return [from.tableId, from.fieldIndexes, to.tableId, to.fieldIndexes]
       }),
     ).toStrictEqual([
-      ['b', 1, 'a', 0],
-      ['b', 2, 'a', 0],
-      ['c', 1, 'b', 0],
+      ['b', [1], 'a', [0]],
+      ['b', [2], 'a', [0]],
+      ['c', [1], 'b', [0]],
     ])
   })
 
@@ -242,15 +242,15 @@ Ref: c.b_id <> b.id
     expect([...getForeignKeyTargetsByField(schema)]).toStrictEqual([
       [
         getFieldKey({ tableId: 'b', fieldIndex: 1 }),
-        [{ table: 'a', field: 'id' }],
+        [{ table: 'a', fields: ['id'] }],
       ],
       [
         getFieldKey({ tableId: 'b', fieldIndex: 2 }),
-        [{ table: 'a', field: 'id' }],
+        [{ table: 'a', fields: ['id'] }],
       ],
       [
         getFieldKey({ tableId: 'c', fieldIndex: 1 }),
-        [{ table: 'b', field: 'id' }],
+        [{ table: 'b', fields: ['id'] }],
       ],
     ])
   })

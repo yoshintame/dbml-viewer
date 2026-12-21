@@ -17,7 +17,7 @@ export function getFieldFlags({
 }: GetFieldFlagsInput) {
   return [
     ...(field.isPrimaryKey ? ['PK'] : []),
-    ...foreignKeyTargets.map(({ table, field }) => `FK → ${table}.${field}`),
+    ...foreignKeyTargets.map((target) => getForeignKeyFlag(target)),
     ...(field.isNotNull ? ['not null'] : []),
     ...(field.isUnique ? ['unique'] : []),
     ...(field.defaultValue === undefined
@@ -25,6 +25,13 @@ export function getFieldFlags({
       : [`default ${field.defaultValue}`]),
     ...(field.isIncrement ? ['increment'] : []),
   ]
+}
+
+function getForeignKeyFlag({ table, fields }: ForeignKeyTarget) {
+  const [field, ...rest] = fields
+  return field !== undefined && rest.length === 0
+    ? `FK → ${table}.${field}`
+    : `FK → ${table}.(${fields.join(', ')})`
 }
 
 export interface ElementDetails {

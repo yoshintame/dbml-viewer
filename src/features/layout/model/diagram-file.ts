@@ -9,6 +9,9 @@ import {
 import type { RoutedEdge } from '#src/features/layout/model/routing/index'
 import type { Schema } from '#src/features/schema/index'
 
+import { toSavedRefEnd } from './saved/fingerprint'
+import { savedRefEndSchema } from './saved/format'
+
 const pointSchema = z.object({ x: z.number(), y: z.number() })
 const boxSchema = z.object({
   x: z.number(),
@@ -16,7 +19,6 @@ const boxSchema = z.object({
   width: z.number(),
   height: z.number(),
 })
-const refEndSchema = z.object({ table: z.string(), field: z.string() })
 
 const diagramFileSchema = z.object({
   schema: z.string(),
@@ -35,8 +37,8 @@ const diagramFileSchema = z.object({
   edges: z.array(
     z.object({
       refId: z.string(),
-      source: refEndSchema,
-      target: refEndSchema,
+      source: savedRefEndSchema,
+      target: savedRefEndSchema,
       points: z.array(pointSchema),
     }),
   ),
@@ -58,8 +60,6 @@ export function toDiagramFile({
   const rectsByTable = getTableRects({ schema, positions })
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
   const refsById = new Map(schema.refs.map((ref) => [ref.id, ref]))
-  const getFieldName = (tableId: string, fieldIndex: number) =>
-    tablesById.get(tableId)?.fields[fieldIndex]?.name ?? ''
 
   return {
     schema: schema.name,
@@ -84,14 +84,8 @@ export function toDiagramFile({
       return [
         {
           refId: edge.refId,
-          source: {
-            table: ref.source.tableId,
-            field: getFieldName(ref.source.tableId, ref.source.fieldIndex),
-          },
-          target: {
-            table: ref.target.tableId,
-            field: getFieldName(ref.target.tableId, ref.target.fieldIndex),
-          },
+          source: toSavedRefEnd({ tablesById, end: ref.source }),
+          target: toSavedRefEnd({ tablesById, end: ref.target }),
           points: edge.points,
         },
       ]

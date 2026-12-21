@@ -450,8 +450,8 @@ describe('layout plan', () => {
     })
 
     expect(saved.refs).toContainEqual({
-      source: { table: 'b', field: 'a.meta' },
-      target: { table: 'a', field: 'meta.key' },
+      source: { table: 'b', fields: ['a.meta'] },
+      target: { table: 'a', fields: ['meta.key'] },
     })
     const steps = getLayoutSteps({ schema, saved })
     expect(steps).toContainEqual({ kind: 'rename', from: 'b', to: 'b2' })

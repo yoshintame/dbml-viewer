@@ -6,6 +6,7 @@ import {
   type Positions,
   type Rect,
   type RoutedEdge,
+  Side,
   tableGeometry,
 } from '#src/features/layout/index'
 import {
@@ -18,6 +19,7 @@ import {
   type Table,
 } from '#src/features/schema/index'
 
+import { type Bracket, getBrackets } from './brackets'
 import { getBridges } from './bridges'
 import {
   DetailKind,
@@ -38,6 +40,8 @@ const style = {
   edgeCornerRadius: 9,
   hopRadius: 5,
   junctionRadius: 3.2,
+  bracketInset: 4,
+  bracketTick: 3,
   tableHeaderColor: '#316896',
   tableBorderColor: '#c5ced8',
   clusterStrokeColor: '#9aa5b1',
@@ -122,6 +126,9 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
       `<path d="${path}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4" marker-start="url(#${getMarkerId(ref.source.cardinality)})" marker-end="url(#${getMarkerId(ref.target.cardinality)})"/>`,
     ]
   })
+  const bracketsSvg = getBrackets({ schema, edges, rectsByTable }).map(
+    (bracket) => renderBracket(bracket),
+  )
   const junctionsSvg = getJunctions({
     schema,
     edges,
@@ -138,10 +145,25 @@ export function renderSvg({ schema, positions, edges }: RenderSvgInput) {
     ...groupsSvg,
     ...clustersSvg,
     ...tablesSvg,
+    ...bracketsSvg,
     ...edgesSvg,
     ...junctionsSvg,
     '</svg>',
   ].join('\n')
+}
+
+function renderBracket({ side, x, top, bottom, anchor, members }: Bracket) {
+  const inward = side === Side.Left ? 1 : -1
+  const spine = x + inward * style.bracketInset
+  const path = [
+    `M ${formatNumber(spine)} ${formatNumber(top)} V ${formatNumber(bottom)}`,
+    ...members.map(
+      (y) =>
+        `M ${formatNumber(spine)} ${formatNumber(y)} h ${formatNumber(inward * style.bracketTick)}`,
+    ),
+    `M ${formatNumber(spine)} ${formatNumber(anchor)} H ${formatNumber(x)}`,
+  ].join(' ')
+  return `<path class="composite-bracket" d="${path}" fill="none" stroke="${style.edgeColor}" stroke-width="1.4"/>`
 }
 
 function getMarkerId(cardinality: Cardinality) {
