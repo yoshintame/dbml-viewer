@@ -6,6 +6,8 @@ import { createWorkerPool } from '#src/adapters/worker-pool/index'
 import { type ProfileCliDeps, runProfileCommand } from './commands'
 import { createRouterSpikes } from './spikes/router-spikes'
 
+const workerUrl = new URL('../worker/main.ts', import.meta.url)
+
 export function runProfileCli(argv: string[]) {
   return runProfileCommand({ argv, loadDeps: loadProfileDeps }).catch(
     (error: unknown) => {
@@ -20,7 +22,7 @@ async function loadProfileDeps(): Promise<ProfileCliDeps> {
   return {
     router: createLibavoidRouter(avoid),
     startLayouts: createElkStartLayouts(),
-    pool: createWorkerPool(),
+    pool: createWorkerPool({ workerUrl }),
     store: createFsDiagramStore(),
     routerSpikes: createRouterSpikes(avoid),
   }

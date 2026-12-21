@@ -12,6 +12,7 @@ import {
 
 import { runCommand } from './commands'
 
+const workerUrl = new URL('../worker/main.ts', import.meta.url)
 export const benchOutRoot = fileURLToPath(new URL('../../out', import.meta.url))
 
 export function runCli(argv: string[]) {
@@ -29,7 +30,7 @@ async function loadLayoutDeps(): Promise<LayoutFileDeps> {
     router,
     startLayouts: createElkStartLayouts(),
     pool: optimizerConfig.parallelSeeds
-      ? createWorkerPool()
+      ? createWorkerPool({ workerUrl })
       : createInlinePool(router.routeEdges),
     store: createFsDiagramStore(),
   }

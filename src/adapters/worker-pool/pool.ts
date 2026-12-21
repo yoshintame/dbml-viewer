@@ -28,7 +28,7 @@ interface PooledWorker {
   busy: boolean
 }
 
-export function createWorkerPool() {
+export function createWorkerPool({ workerUrl }: { workerUrl: URL }) {
   const pendingById = new Map<number, Pending>()
   const pool: PooledWorker[] = []
   const queue: WorkerRequest[] = []
@@ -70,9 +70,7 @@ export function createWorkerPool() {
 
   function ensurePool() {
     while (pool.length < getPoolSize()) {
-      const worker = new Worker(
-        new URL('../../worker/main.ts', import.meta.url).href,
-      )
+      const worker = new Worker(workerUrl.href)
       const pooled = { worker, busy: false }
       worker.addEventListener(
         'message',
