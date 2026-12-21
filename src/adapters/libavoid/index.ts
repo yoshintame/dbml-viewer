@@ -1,2 +1,10 @@
-export { createLibavoidRouter, loadAvoid } from './router'
-export { createRouterSpikes, type RouterSpikes } from './router-spikes'
+export {
+  applyRouterSettings,
+  type AttemptedEdge,
+  buildRouter,
+  createLibavoidRouter,
+  defaultRouterSettings,
+  loadAvoid,
+  readRoutes,
+  type RouterSettings,
+} from './router'

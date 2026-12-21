@@ -1,6 +1,13 @@
 import type { Avoid } from 'libavoid-js'
 
 import {
+  type AttemptedEdge,
+  buildRouter,
+  defaultRouterSettings,
+  readRoutes,
+  type RouterSettings,
+} from '#src/adapters/libavoid/index'
+import {
   computeMetrics,
   getTableRects,
   type Metrics,
@@ -9,14 +16,6 @@ import {
   scoreMetrics,
 } from '#src/features/layout/index'
 import type { Schema } from '#src/features/schema/index'
-
-import {
-  type AttemptedEdge,
-  buildRouter,
-  defaultRouterSettings,
-  readRoutes,
-  type RouterSettings,
-} from './router'
 
 interface OptionVariant {
   name: string

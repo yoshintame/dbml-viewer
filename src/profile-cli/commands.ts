@@ -4,7 +4,6 @@ import { parseArgs } from 'node:util'
 
 import { match } from 'ts-pattern'
 
-import type { RouterSpikes } from '#src/adapters/libavoid/index'
 import { findFixtures } from '#src/features/bench/index'
 import {
   defaultOptimizerTuning,
@@ -28,6 +27,8 @@ import {
 } from '#src/features/profile/index'
 import { renderSvg } from '#src/features/render/index'
 import { parseDbml } from '#src/features/schema/index'
+
+import type { RouterSpikes } from './spikes/router-spikes'
 
 const usage = `Usage:
   bun run profile [fixture...] [--scale 1] [--seeds 5] [--seed 1] [--inline] [--flat] [--refine-passes 3] [--final-nudge | --no-final-nudge] [--refine-prefilter 5] [--cpu-prof] [--out out/profile]

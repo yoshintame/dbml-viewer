@@ -290,7 +290,7 @@ interface ApplyRouterSettingsInput {
   settings: RouterSettings
 }
 
-function applyRouterSettings({
+export function applyRouterSettings({
   avoid,
   router,
   settings,

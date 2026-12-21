@@ -1,11 +1,14 @@
 import type { Avoid } from 'libavoid-js'
 
 import {
+  applyRouterSettings,
+  defaultRouterSettings,
+} from '#src/adapters/libavoid/index'
+import {
   getFieldRowOffset,
   getTableRects,
   type Positions,
   type Rect,
-  routingConfig,
 } from '#src/features/layout/index'
 import type { Schema } from '#src/features/schema/index'
 
@@ -81,8 +84,9 @@ export function getRoutingScene({
 }
 
 export function serializeRoutingScene(scene: RoutingScene) {
+  const settings = defaultRouterSettings
   return [
-    `P ${routingConfig.shapeBufferDistance} ${routingConfig.idealNudgingDistance} ${routingConfig.segmentPenalty} ${routingConfig.crossingPenalty} ${routingConfig.sharedPathPenalty} ${Number(routingConfig.nudgeShapeSegments)} ${Number(routingConfig.nudgeTouchingColinear)} ${Number(routingConfig.unifyingNudging)}`,
+    `P ${settings.shapeBufferDistance} ${settings.idealNudgingDistance} ${settings.segmentPenalty} ${settings.crossingPenalty} ${settings.sharedPathPenalty} ${Number(settings.nudgeShapeSegments)} ${Number(settings.nudgeTouchingColinear)} ${Number(settings.unifyingNudging)}`,
     ...scene.rects.map(
       (rect) => `S ${rect.x} ${rect.y} ${rect.width} ${rect.height}`,
     ),
@@ -129,42 +133,11 @@ export function timeWasmRouting({
   for (let run = 0; run < repeat; run += 1) {
     const setupAt = performance.now()
     const router = new avoid.Router(avoid.RouterFlag.OrthogonalRouting)
-    router.setRoutingParameter(
-      avoid.RoutingParameter.shapeBufferDistance,
-      routingConfig.shapeBufferDistance,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.idealNudgingDistance,
-      routingConfig.idealNudgingDistance,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.segmentPenalty,
-      routingConfig.segmentPenalty,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.crossingPenalty,
-      routingConfig.crossingPenalty,
-    )
-    router.setRoutingParameter(
-      avoid.RoutingParameter.fixedSharedPathPenalty,
-      routingConfig.sharedPathPenalty,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes,
-      routingConfig.nudgeShapeSegments,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint,
-      nudgeCommonEndPoint,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.nudgeOrthogonalTouchingColinearSegments,
-      routingConfig.nudgeTouchingColinear,
-    )
-    router.setRoutingOption(
-      avoid.RoutingOption.performUnifyingNudgingPreprocessingStep,
-      routingConfig.unifyingNudging,
-    )
+    applyRouterSettings({
+      avoid,
+      router,
+      settings: { ...defaultRouterSettings, nudgeCommonEndPoint },
+    })
     const shapes = scene.rects.map((rect) => router.addShape(rect))
     for (const pin of scene.pins) {
       const shapePin = shapes[pin.shapeIndex]?.addPin({
