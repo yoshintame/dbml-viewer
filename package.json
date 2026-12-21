@@ -13,6 +13,7 @@
   },
   "files": [
     "src",
+    "!src/bench-cli",
     "!src/profile-cli"
   ],
   "publishConfig": {
@@ -23,7 +24,7 @@
     "#src/*": "./src/*.ts"
   },
   "scripts": {
-    "bench": "bun run src/cli/main.ts bench",
+    "bench": "bun run src/bench-cli/main.ts",
     "layout": "bun run src/cli/main.ts layout",
     "open": "bun run src/cli/main.ts open",
     "serve": "bun run src/server/main.ts",

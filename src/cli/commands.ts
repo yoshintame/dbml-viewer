@@ -1,14 +1,10 @@
-import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { match, P } from 'ts-pattern'
 
-import { runBench } from '#src/features/bench/index'
 import {
   layoutDbmlFile,
   type LayoutFileDeps,
-  optimizerConfig,
-  parseRefinePasses,
   resolveSchemaPath,
   saveDiagram,
 } from '#src/features/layout/index'
@@ -27,14 +23,15 @@ import {
   toReviewOutcome,
   UnverifiedReason,
 } from '#src/features/review/index'
+import { tryParseArgs } from '#src/shared/args/index'
+import { quoteShellArgument } from '#src/shared/shell/index'
+
+import type { CliInvocation } from './invocation'
 
 const usage = `Usage:
   dbml-viewer open <schema.dbml> [--layout-cache] [--relayout] [--port N]
   dbml-viewer server status|stop [--port N]
   dbml-viewer layout <schema.dbml> [--relayout] [--layout-cache] [--seed N] [-o diagram.json] [--svg out.svg] [--html page.html]`
-
-const benchUsage = `
-  bun run bench [--only a,b] [--stability a,b] [--scale 1] [--refine-passes 3] [--seed N] [-o out]`
 
 const flagsUsage = `
 
@@ -43,8 +40,7 @@ const flagsUsage = `
   --layout-cache    keep the layout file in $XDG_CACHE_HOME/dbml-viewer, not as <schema>.layout.json next to the schema
   --port N          review server port (default 4527 or DBML_VIEWER_PORT)`
 
-const benchUnavailable =
-  'bench is a development command: run `bun run bench` in a dbml-viewer checkout, an installed copy has no fixtures.'
+const commands = new Set(['open', 'server', 'layout'])
 
 const needsRelayoutExitCode = 3
 const unsafeLayoutPathExitCode = 4
@@ -55,15 +51,10 @@ interface ReviewCommandsInput {
   loadControl: (port: number) => ServerControlDeps
 }
 
-export interface BenchRoots {
-  fixturesRoot: string
-  outRoot: string
-}
-
 export interface RunCommandInput {
   argv: string[]
   loadDeps: () => Promise<LayoutFileDeps>
-  bench: BenchRoots | undefined
+  invocation: CliInvocation
   layoutCacheDir: string
   cwd: string
   review: ReviewCommandsInput
@@ -72,41 +63,39 @@ export interface RunCommandInput {
 export async function runCommand({
   argv,
   loadDeps,
-  bench,
+  invocation,
   layoutCacheDir,
   cwd,
   review,
 }: RunCommandInput) {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: {
-      out: { type: 'string', short: 'o' },
-      relayout: { type: 'boolean', default: false },
-      'layout-cache': { type: 'boolean', default: false },
-      seed: { type: 'string', default: '1' },
-      port: { type: 'string' },
-      help: { type: 'boolean', short: 'h', default: false },
-      svg: { type: 'string' },
-      html: { type: 'string' },
-      only: { type: 'string' },
-      stability: { type: 'string', default: 'sakila,northwind' },
-      scale: { type: 'string', default: '1' },
-      'refine-passes': {
-        type: 'string',
-        default: String(optimizerConfig.maxRefinePasses),
-      },
-    },
-  })
+  const usageText = usage + flagsUsage
+  const parsed = tryParseArgs(() => parseCommandArgs(argv))
+  if (parsed.kind === 'invalid') {
+    console.error(`${parsed.message}\n\n${usageText}`)
+    return 2
+  }
+  const { values, positionals } = parsed.args
   const [command, schemaPath] = positionals
-  const seed = Number(values.seed)
-  const port = parsePort(values.port ?? review.envPort)
-  const usageText =
-    (bench === undefined ? usage : usage + benchUsage) + flagsUsage
+  if (command !== undefined && !commands.has(command)) {
+    console.error(`Unknown command \`${command}\`.\n\n${usageText}`)
+    return 2
+  }
   if (values.help) {
     console.log(usageText)
     return 0
   }
+  const seed = Number(values.seed)
+  const port = parsePort(values.port ?? review.envPort)
+  const getRelayoutCommand = (relayoutCommand: string) =>
+    [
+      invocation(relayoutCommand),
+      quoteShellArgument(schemaPath ?? ''),
+      ...(values['layout-cache'] ? ['--layout-cache'] : []),
+      ...(relayoutCommand === 'open' && values.port !== undefined
+        ? ['--port', quoteShellArgument(values.port)]
+        : []),
+      '--relayout',
+    ].join(' ')
 
   return match(command)
     .with('open', () =>
@@ -124,7 +113,7 @@ export async function runCommand({
               schemaPath: path,
               port: openPort,
               logPath: review.logPath,
-              layoutCache: values['layout-cache'],
+              relayoutCommand: getRelayoutCommand('open'),
             })
           },
         )
@@ -166,10 +155,9 @@ export async function runCommand({
       const ms = Math.round(performance.now() - startedAt)
       const report = reportOutcome({
         outcome: toReviewOutcome(outcome),
-        command: OutcomeCommand.Layout,
         schemaPath,
         layoutPath,
-        layoutCache: values['layout-cache'],
+        relayoutCommand: getRelayoutCommand('layout'),
       })
       return match({ report, outcome })
         .with({ report: { kind: 'refused' } }, ({ report: refused }) => {
@@ -203,40 +191,27 @@ export async function runCommand({
           throw new Error(`A delivered ${outcome.kind} outcome has no diagram`)
         })
     })
-    .with('bench', async () => {
-      if (bench === undefined) {
-        console.error(benchUnavailable)
-        return 2
-      }
-      const refinePasses = parseRefinePasses(values['refine-passes'])
-      if (refinePasses === undefined) {
-        console.error(usageText)
-        return 2
-      }
-      const outDir = values.out ?? 'out'
-      await runBench(await loadDeps(), {
-        fixturesRoot: bench.fixturesRoot,
-        outDir,
-        allowedOutRoot: bench.outRoot,
-        seed,
-        only: values.only?.split(','),
-        stabilityFixtures: values.stability
-          .split(',')
-          .filter((name) => name.length > 0),
-        iterationScale: Number(values.scale),
-        refinePasses,
-      })
-      console.log({
-        written: ['index.html', 'metrics.html', 'metrics.md', 'keys.md']
-          .map((file) => join(outDir, file))
-          .join(', '),
-      })
-      return 0
-    })
     .otherwise(() => {
       console.error(usageText)
       return 2
     })
+}
+
+function parseCommandArgs(argv: string[]) {
+  return parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      out: { type: 'string', short: 'o' },
+      relayout: { type: 'boolean', default: false },
+      'layout-cache': { type: 'boolean', default: false },
+      seed: { type: 'string', default: '1' },
+      port: { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
+      svg: { type: 'string' },
+      html: { type: 'string' },
+    },
+  })
 }
 
 interface OutcomeSummary {
@@ -245,33 +220,25 @@ interface OutcomeSummary {
   reason?: string
 }
 
-enum OutcomeCommand {
-  Layout = 'layout',
-  Open = 'open',
-}
-
 type OutcomeReport =
   | { kind: 'delivered'; summary: OutcomeSummary }
   | { kind: 'refused'; message: string; exitCode: number }
 
 interface ReportOutcomeInput {
   outcome: ReviewOutcome
-  command: OutcomeCommand
   schemaPath: string
   layoutPath: string
-  layoutCache: boolean
+  relayoutCommand: string
   refusalTail?: string
 }
 
 function reportOutcome({
   outcome,
-  command,
   schemaPath,
   layoutPath,
-  layoutCache,
+  relayoutCommand,
   refusalTail,
 }: ReportOutcomeInput): OutcomeReport {
-  const relayoutCommand = `dbml-viewer ${command} ${schemaPath}${layoutCache ? ' --layout-cache' : ''} --relayout`
   const refuse = (message: string, exitCode: number): OutcomeReport => ({
     kind: 'refused',
     message: refusalTail === undefined ? message : `${message} ${refusalTail}`,
@@ -320,7 +287,7 @@ interface ReportOpenInput {
   schemaPath: string
   port: number
   logPath: string
-  layoutCache: boolean
+  relayoutCommand: string
 }
 
 function reportOpen({
@@ -328,16 +295,15 @@ function reportOpen({
   schemaPath,
   port,
   logPath,
-  layoutCache,
+  relayoutCommand,
 }: ReportOpenInput) {
   return match(result)
     .with({ kind: 'opened' }, ({ outcome, url, layoutPath, started }) => {
       const report = reportOutcome({
         outcome,
-        command: OutcomeCommand.Open,
         schemaPath,
         layoutPath: layoutPath ?? 'the layout file',
-        layoutCache,
+        relayoutCommand,
         refusalTail:
           'The page keeps the previous version, shows the reason and offers the next step.',
       })

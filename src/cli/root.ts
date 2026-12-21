@@ -1,7 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 
 import { createElkStartLayouts } from '#src/adapters/elk/index'
 import {
@@ -23,16 +21,13 @@ import {
   type ReviewPaths,
   type ServerControlDeps,
 } from '#src/features/review/index'
-import { packageVersion } from '#src/shared/package/index'
+import { packageName, packageVersion } from '#src/shared/package/index'
 
-import { type BenchRoots, runCommand } from './commands'
+import { runCommand } from './commands'
+import { getCliInvocation } from './invocation'
 
 const workerUrl = new URL('../worker/main.ts', import.meta.url)
 const serverEntry = new URL('../server/main.ts', import.meta.url)
-export const benchOutRoot = fileURLToPath(new URL('../../out', import.meta.url))
-const benchFixturesRoot = fileURLToPath(
-  new URL('../../fixtures', import.meta.url),
-)
 
 export function runCli(argv: string[]) {
   const paths = getReviewPaths({ env: process.env, home: homedir() })
@@ -40,7 +35,13 @@ export function runCli(argv: string[]) {
   return runCommand({
     argv,
     loadDeps: loadLayoutDeps,
-    bench: findBenchRoots(),
+    invocation: getCliInvocation({
+      entryPath: process.argv[1] ?? '',
+      packageScript:
+        process.env['npm_package_name'] === packageName
+          ? process.env['npm_lifecycle_event']
+          : undefined,
+    }),
     layoutCacheDir: paths.layoutCacheDir,
     cwd: process.cwd(),
     review: {
@@ -52,12 +53,6 @@ export function runCli(argv: string[]) {
     console.error(error)
     return 1
   })
-}
-
-function findBenchRoots(): BenchRoots | undefined {
-  return existsSync(benchFixturesRoot)
-    ? { fixturesRoot: benchFixturesRoot, outRoot: benchOutRoot }
-    : undefined
 }
 
 async function loadLayoutDeps(): Promise<LayoutFileDeps> {

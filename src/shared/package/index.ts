@@ -1,3 +1,5 @@
 import packageJson from '#package.json' with { type: 'json' }
 
 export const packageVersion = packageJson.version
+
+export const packageName = packageJson.name

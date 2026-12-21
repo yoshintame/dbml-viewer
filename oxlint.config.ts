@@ -9,7 +9,7 @@ export const featureModules = [
   'review',
   'schema',
 ]
-export const runtimes = ['cli', 'profile-cli', 'server', 'worker']
+export const runtimes = ['bench-cli', 'cli', 'profile-cli', 'server', 'worker']
 
 const outOfFolder = {
   regex: '(^|/)\\.\\.(/|$)',
