@@ -9,5 +9,6 @@
     "noPropertyAccessFromIndexSignature": true,
     "resolveJsonModule": true,
     "noUncheckedSideEffectImports": true
-  }
+  },
+  "exclude": ["src/features/review/ui", "node_modules"]
 }

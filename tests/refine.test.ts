@@ -1,19 +1,20 @@
 import { describe, expect, test } from 'bun:test'
 
-import { reinsertTable } from '#src/optimizer/refine'
-import { type ColumnsState, realizeState } from '#src/optimizer/state'
-import type { Table } from '#src/schema/index'
+import { reinsertTable } from '#src/features/layout/model/optimizer/refine'
+import {
+  type ColumnsState,
+  realizeState,
+} from '#src/features/layout/model/optimizer/state'
+import type { Table } from '#src/features/schema/index'
 
-import { makeTable } from './support'
+import { makeField, makeTable } from './support'
 
 function makeTallTable(id: string, fieldCount: number): Table {
   return {
     ...makeTable(id),
-    fields: Array.from({ length: fieldCount }, (_, index) => ({
-      name: `f${index}`,
-      type: 'int',
-      isPrimaryKey: index === 0,
-    })),
+    fields: Array.from({ length: fieldCount }, (_, index) =>
+      makeField({ name: `f${index}`, isPrimaryKey: index === 0 }),
+    ),
   }
 }
 

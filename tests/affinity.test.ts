@@ -1,10 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 
-import { AffinityReason, getTableAffinities } from '#src/analysis/index'
-import { getCellDistance } from '#src/metrics/affinity'
-import { computeMetrics } from '#src/metrics/index'
+import {
+  AffinityReason,
+  getTableAffinities,
+} from '#src/features/layout/model/analysis/index'
+import { getCellDistance } from '#src/features/layout/model/metrics/affinity'
+import { computeMetrics } from '#src/features/layout/model/metrics/index'
 
-import { makeRef, makeSchema, makeTable, positionsOf } from './support'
+import {
+  makeField,
+  makeRef,
+  makeSchema,
+  makeTable,
+  positionsOf,
+} from './support'
 
 function makeJunctionSchema() {
   return makeSchema({
@@ -13,8 +22,8 @@ function makeJunctionSchema() {
       {
         ...makeTable('PlaylistTrack'),
         fields: [
-          { name: 'PlaylistId', type: 'int', isPrimaryKey: true },
-          { name: 'TrackId', type: 'int', isPrimaryKey: true },
+          makeField({ name: 'PlaylistId', isPrimaryKey: true }),
+          makeField({ name: 'TrackId', isPrimaryKey: true }),
         ],
       },
       makeTable('Track'),
@@ -27,7 +36,7 @@ function makeJunctionSchema() {
         source: {
           ...makeRef({ id: 'r1', from: 'PlaylistTrack', to: 'Playlist' })
             .source,
-          fieldIndex: 0,
+          fieldIndexes: [0],
         },
       },
       makeRef({ id: 'r2', from: 'PlaylistTrack', to: 'Track' }),

@@ -1,0 +1,125 @@
+:root {
+  --review-font: -apple-system, Segoe UI, Helvetica, Arial, sans-serif;
+  --review-mono: JetBrains Mono, SFMono-Regular, Menlo, Consolas, monospace;
+  --review-bg: #fafbfc;
+  --review-surface: #ffffff;
+  --review-text: #1f2933;
+  --review-muted: #52606d;
+  --review-border: #e2e6ea;
+  --review-link: #316896;
+  --review-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --review-changed: #8a5a00;
+  --review-missing: #b42318;
+  --review-notice-bg: #fff8e6;
+  --review-notice-border: #e3c78f;
+  --review-notice-text: #4a3b12;
+  --review-notice-button: #b98a2e;
+}
+
+.review-home {
+  margin: 0;
+  padding: 24px;
+  font-family: var(--review-font);
+  background: var(--review-bg);
+  color: var(--review-text);
+}
+
+.review-home h1 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+.review-home table {
+  border-collapse: collapse;
+  background: var(--review-surface);
+  box-shadow: var(--review-shadow);
+}
+
+.review-home th,
+.review-home td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--review-border);
+  text-align: left;
+  font-size: 13px;
+  vertical-align: top;
+}
+
+.review-home th {
+  color: var(--review-muted);
+  font-weight: 600;
+}
+
+.review-home td.path {
+  font-family: var(--review-mono);
+  font-size: 12px;
+  color: var(--review-muted);
+  overflow-wrap: anywhere;
+}
+
+.review-home td.state-changed {
+  color: var(--review-changed);
+}
+
+.review-home td.state-missing {
+  color: var(--review-missing);
+}
+
+.review-home a {
+  color: var(--review-link);
+}
+
+.notice {
+  max-width: 880px;
+  padding: 8px 12px;
+  border: 1px solid var(--review-notice-border);
+  border-radius: 6px;
+  background: var(--review-notice-bg);
+  color: var(--review-notice-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+#review-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: min(880px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 1px solid var(--review-notice-border);
+  border-radius: 6px;
+  background: var(--review-notice-bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--review-notice-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#review-banner[hidden],
+#review-banner button[hidden] {
+  display: none;
+}
+
+#review-banner span {
+  overflow-wrap: anywhere;
+}
+
+#review-banner button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--review-notice-button);
+  border-radius: 4px;
+  background: var(--review-surface);
+  color: var(--review-notice-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#review-banner button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

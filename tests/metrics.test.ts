@@ -1,8 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 
-import { computeMetrics, scoreMetrics, scoreWeights } from '#src/metrics/index'
+import {
+  computeMetrics,
+  scoreMetrics,
+  scoreWeights,
+} from '#src/features/layout/model/metrics/index'
 
-import { makeRef, makeSchema, makeTable, positionsOf } from './support'
+import {
+  makeField,
+  makeRef,
+  makeSchema,
+  makeTable,
+  positionsOf,
+} from './support'
 
 const noHardViolations = {
   tableOverlaps: 0,
@@ -188,10 +198,7 @@ describe('hard metrics', () => {
       tables: [
         {
           ...hub,
-          fields: [
-            ...hub.fields,
-            { name: 'other', type: 'int', isPrimaryKey: false },
-          ],
+          fields: [...hub.fields, makeField({ name: 'other' })],
         },
         makeTable('b'),
         makeTable('c'),
@@ -204,7 +211,7 @@ describe('hard metrics', () => {
           source: { ...makeRef({ id: 'r3', from: 'c', to: 'hub' }).source },
           target: {
             ...makeRef({ id: 'r3', from: 'c', to: 'hub' }).target,
-            fieldIndex: 2,
+            fieldIndexes: [2],
           },
         },
       ],
@@ -442,8 +449,20 @@ describe('soft metrics', () => {
         makeTable('h1', 'two'),
       ],
       groups: [
-        { id: 'one', name: 'one', tableIds: ['g1', 'g2'], color: undefined },
-        { id: 'two', name: 'two', tableIds: ['h1'], color: undefined },
+        {
+          id: 'one',
+          name: 'one',
+          tableIds: ['g1', 'g2'],
+          color: undefined,
+          note: undefined,
+        },
+        {
+          id: 'two',
+          name: 'two',
+          tableIds: ['h1'],
+          color: undefined,
+          note: undefined,
+        },
       ],
     })
     const positions = positionsOf({

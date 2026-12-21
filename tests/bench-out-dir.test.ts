@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
-import { benchMarkerFile, prepareBenchOutDir } from '#src/bench/index'
+import { benchOutRoot } from '#src/cli/root'
+import { benchMarkerFile, prepareBenchOutDir } from '#src/features/bench/index'
 
 async function withTempDir(run: (root: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), 'bench-out-dir-'))
@@ -92,6 +93,21 @@ describe('bench output directory guard', () => {
       expect(await readdir(join(realRoot, 'new', 'run'))).toEqual([
         benchMarkerFile,
       ])
+    })
+  })
+
+  test('the CLI root allows the out directory at the repository root', () => {
+    expect(benchOutRoot).toBe(resolve(import.meta.dir, '..', 'out'))
+  })
+
+  test('accepts the allowed root itself when it holds unrelated output such as profile runs', async () => {
+    await withTempDir(async (root) => {
+      const allowedRoot = join(root, 'out')
+      await Bun.write(join(allowedRoot, 'profile', 'report.md'), '')
+
+      await prepareBenchOutDir({ outDir: allowedRoot, allowedRoot })
+
+      expect(await readdir(allowedRoot)).toEqual([benchMarkerFile])
     })
   })
 })

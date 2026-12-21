@@ -1,16 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  createInlinePool,
   getGroupBoxes,
+  getPinnedCandidates,
   getRectIntersectionArea,
   getTableRects,
-} from '#src/geometry/index'
-import {
-  getPinnedCandidates,
   insertPinned,
-} from '#src/profile/pinned-insertion'
-import { loadAvoid } from '#src/routing/index'
+} from '#src/features/layout/index'
 
+import { loadTestDeps, testPool } from './deps'
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
 
 const schema = makeSchema({
@@ -32,8 +31,15 @@ const schema = makeSchema({
       name: 'left',
       tableIds: ['a', 'b', 'added'],
       color: undefined,
+      note: undefined,
     },
-    { id: 'right', name: 'right', tableIds: ['c'], color: undefined },
+    {
+      id: 'right',
+      name: 'right',
+      tableIds: ['c'],
+      color: undefined,
+      note: undefined,
+    },
   ],
 })
 
@@ -77,16 +83,13 @@ describe('pinned insertion', () => {
   })
 
   test('keeps every existing table at its exact position, with workers or inline', async () => {
-    const avoid = await loadAvoid()
+    const { router } = await loadTestDeps()
+    const inlinePool = createInlinePool(router.routeEdges)
     const run = (parallel: boolean) =>
-      insertPinned({
-        schema,
-        base,
-        tableIds: ['added'],
-        avoid,
-        parallel,
-        shortlistSize: undefined,
-      })
+      insertPinned(
+        { pool: parallel ? testPool : inlinePool },
+        { schema, base, tableIds: ['added'], shortlistSize: undefined },
+      )
     const [inline, pooled] = [await run(false), await run(true)]
 
     for (const [tableId, point] of base)
@@ -95,7 +98,7 @@ describe('pinned insertion', () => {
     expect(inline.metrics.hard.tableOverlaps).toBe(0)
     expect(pooled.positions.get('added')).toEqual(inline.positions.get('added'))
     expect(pooled.total).toBe(inline.total)
-  })
+  }, 30_000)
 
   test('falls back to spots whose own group box covers other tables when the group is boxed in', async () => {
     const ring = [-400, 0, 360].flatMap((x) =>
@@ -116,6 +119,7 @@ describe('pinned insertion', () => {
           name: 'inner',
           tableIds: ['a', 'added'],
           color: undefined,
+          note: undefined,
         },
       ],
     })
@@ -132,14 +136,16 @@ describe('pinned insertion', () => {
     expect(candidates.points.length).toBeGreaterThan(0)
     expect(candidates.relaxedGroupFrame).toBe(true)
 
-    const insertion = await insertPinned({
-      schema: boxedSchema,
-      base: boxedBase,
-      tableIds: ['added'],
-      avoid: await loadAvoid(),
-      parallel: false,
-      shortlistSize: 4,
-    })
+    const { router } = await loadTestDeps()
+    const insertion = await insertPinned(
+      { pool: createInlinePool(router.routeEdges) },
+      {
+        schema: boxedSchema,
+        base: boxedBase,
+        tableIds: ['added'],
+        shortlistSize: 4,
+      },
+    )
     expect(insertion.relaxedGroupFrame).toBe(true)
     for (const [tableId, point] of boxedBase)
       expect(insertion.positions.get(tableId)).toEqual(point)

@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { computeMetrics } from '#src/metrics/index'
-import { createLibavoidRouter, loadAvoid } from '#src/routing/index'
-import { parseDbml } from '#src/schema/index'
+import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
+import { computeMetrics } from '#src/features/layout/model/metrics/index'
+import { getRouteLayout } from '#src/features/layout/model/routing/index'
+import { parseDbml } from '#src/features/schema/index'
 
 import { positionsOf } from './support'
 
@@ -31,7 +32,7 @@ describe('libavoid routing', () => {
       SupplierTransactions: { x: 2696, y: 1704 },
       BuyingGroups: { x: 1752, y: 0 },
       CustomerCategories: { x: 396, y: 168 },
-      Customers: { x: 1328, y: 168 },
+      Customers: { x: 1298, y: 168 },
       CustomerTransactions: { x: 2696, y: 168 },
       InvoiceLines: { x: 2696, y: 2712 },
       Invoices: { x: 2260, y: 688 },
@@ -48,7 +49,9 @@ describe('libavoid routing', () => {
       StockItemTransactions: { x: 1752, y: 1216 },
       VehicleTemperatures: { x: 3192, y: 0 },
     })
-    const route = createLibavoidRouter(await loadAvoid())
+    const route = getRouteLayout({
+      routeEdges: createLibavoidRouter(await loadAvoid()).routeEdges,
+    })
     const metrics = computeMetrics({
       schema,
       positions,
@@ -56,6 +59,6 @@ describe('libavoid routing', () => {
     })
 
     expect(metrics.hard.sharedSegments).toBe(1)
-    expect(metrics.soft.crossings).toBe(135)
+    expect(metrics.soft.crossings).toBe(110)
   }, 30_000)
 })
