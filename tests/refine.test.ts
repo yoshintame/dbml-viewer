@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { reinsertTable } from '#src/optimizer/refine'
-import { type ColumnsState, realizeState } from '#src/optimizer/state'
-import type { Table } from '#src/schema/index'
+import { reinsertTable } from '#src/features/layout/model/optimizer/refine'
+import {
+  type ColumnsState,
+  realizeState,
+} from '#src/features/layout/model/optimizer/state'
+import type { Table } from '#src/features/schema/index'
 
 import { makeTable } from './support'
 

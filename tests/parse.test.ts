@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { Cardinality, parseDbml } from '#src/schema/index'
+import { Cardinality, parseDbml } from '#src/features/schema/index'
 
 const source = `
 Table "core"."account" {

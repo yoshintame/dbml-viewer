@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { computeMetrics } from '#src/metrics/index'
-import { createLibavoidRouter, loadAvoid } from '#src/routing/index'
-import { parseDbml } from '#src/schema/index'
+import { createLibavoidRouter, loadAvoid } from '#src/adapters/libavoid/index'
+import { computeMetrics } from '#src/features/layout/model/metrics/index'
+import { getRouteLayout } from '#src/features/layout/model/routing/index'
+import { parseDbml } from '#src/features/schema/index'
 
 import { positionsOf } from './support'
 
@@ -48,7 +49,9 @@ describe('libavoid routing', () => {
       StockItemTransactions: { x: 1752, y: 1216 },
       VehicleTemperatures: { x: 3192, y: 0 },
     })
-    const route = createLibavoidRouter(await loadAvoid())
+    const route = getRouteLayout({
+      routeEdges: createLibavoidRouter(await loadAvoid()).routeEdges,
+    })
     const metrics = computeMetrics({
       schema,
       positions,

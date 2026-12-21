@@ -39,7 +39,7 @@ for ((seed = first; seed <= last; seed++)); do
     mkdir -p "$dir"
     read -ra flags <<<"$(variant_flags "$variant")"
     echo "run $fixture $variant seed $seed"
-    bun run src/profile/cli.ts "$fixture" --seed "$seed" --out "$dir" "${flags[@]}" >"$dir/run.log" 2>&1 ||
+    bun run src/profile-cli/main.ts "$fixture" --seed "$seed" --out "$dir" "${flags[@]}" >"$dir/run.log" 2>&1 ||
       echo "failed $fixture $variant seed $seed, see $dir/run.log"
   done
 done

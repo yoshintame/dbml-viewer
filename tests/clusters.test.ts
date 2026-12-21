@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
-import { clusterConfig, inferClusters } from '#src/analysis/index'
-import { parseDbml, type Schema } from '#src/schema/index'
+import {
+  clusterConfig,
+  inferClusters,
+} from '#src/features/layout/model/analysis/index'
+import { parseDbml, type Schema } from '#src/features/schema/index'
 
 import { makeRef, makeSchema, makeTable } from './support'
 

@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { AffinityReason, getTableAffinities } from '#src/analysis/index'
-import { getCellDistance } from '#src/metrics/affinity'
-import { computeMetrics } from '#src/metrics/index'
+import {
+  AffinityReason,
+  getTableAffinities,
+} from '#src/features/layout/model/analysis/index'
+import { getCellDistance } from '#src/features/layout/model/metrics/affinity'
+import { computeMetrics } from '#src/features/layout/model/metrics/index'
 
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
 

@@ -1,11 +1,11 @@
-import type { Point } from '#src/geometry/index'
+import type { Point } from '#src/features/layout/model/geometry/index'
 import {
   Cardinality,
   type Group,
   type Ref,
   type Schema,
   type Table,
-} from '#src/schema/index'
+} from '#src/features/schema/index'
 
 export function makeTable(id: string, groupId?: string): Table {
   return {

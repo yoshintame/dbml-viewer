@@ -1,1 +1,0 @@
-export { getHandPositions } from './hand'

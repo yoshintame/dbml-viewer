@@ -4,14 +4,26 @@ import {
   getGroupBoxes,
   getRectIntersectionArea,
   getTableRects,
-} from '#src/geometry/index'
+} from '#src/features/layout/model/geometry/index'
+import {
+  evaluatePositionsJob,
+  type EvaluatePositionsJob,
+} from '#src/features/layout/model/optimizer/index'
 import {
   getPinnedCandidates,
   insertPinned,
-} from '#src/profile/pinned-insertion'
-import { loadAvoid } from '#src/routing/index'
+} from '#src/features/profile/model/pinned-insertion'
 
+import { loadTestDeps, testPool } from './deps'
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
+
+async function getInlineEvaluation() {
+  const { router } = await loadTestDeps()
+  return (job: EvaluatePositionsJob) =>
+    Promise.resolve(
+      evaluatePositionsJob({ job, routeEdges: router.routeEdges }),
+    )
+}
 
 const schema = makeSchema({
   tables: [
@@ -77,14 +89,15 @@ describe('pinned insertion', () => {
   })
 
   test('keeps every existing table at its exact position, with workers or inline', async () => {
-    const avoid = await loadAvoid()
+    const inlineEvaluation = await getInlineEvaluation()
     const run = (parallel: boolean) =>
       insertPinned({
         schema,
         base,
         tableIds: ['added'],
-        avoid,
-        parallel,
+        evaluatePositions: parallel
+          ? testPool.evaluatePositions
+          : inlineEvaluation,
         shortlistSize: undefined,
       })
     const [inline, pooled] = [await run(false), await run(true)]
@@ -136,8 +149,7 @@ describe('pinned insertion', () => {
       schema: boxedSchema,
       base: boxedBase,
       tableIds: ['added'],
-      avoid: await loadAvoid(),
-      parallel: false,
+      evaluatePositions: await getInlineEvaluation(),
       shortlistSize: 4,
     })
     expect(insertion.relaxedGroupFrame).toBe(true)

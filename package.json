@@ -7,9 +7,9 @@
     "#src/*": "./src/*.ts"
   },
   "scripts": {
-    "bench": "bun run src/cli.ts bench",
-    "layout": "bun run src/cli.ts layout",
-    "profile": "bun run src/profile/cli.ts",
+    "bench": "bun run src/cli/main.ts bench",
+    "layout": "bun run src/cli/main.ts layout",
+    "profile": "bun run src/profile-cli/main.ts",
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "test": "bun test",
     "env:encrypt": "dotenvx encrypt -f .env.* -fk .env",

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { getRoundedPath } from '#src/render/index'
+import { getRoundedPath } from '#src/features/render/index'
 
 describe('rounded edge paths', () => {
   test('a bend gets a quadratic corner of the requested radius', () => {

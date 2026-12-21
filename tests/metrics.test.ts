@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
-import { computeMetrics, scoreMetrics, scoreWeights } from '#src/metrics/index'
+import {
+  computeMetrics,
+  scoreMetrics,
+  scoreWeights,
+} from '#src/features/layout/model/metrics/index'
 
 import { makeRef, makeSchema, makeTable, positionsOf } from './support'
 

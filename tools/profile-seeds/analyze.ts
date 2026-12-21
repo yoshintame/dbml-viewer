@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { FixtureProfile } from '#src/profile/run'
+import type { FixtureProfile } from '#src/features/profile/index'
 
 interface Run {
   seed: number

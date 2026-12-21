@@ -1,13 +1,25 @@
 import { describe, expect, test } from 'bun:test'
 
-import { inferClusters } from '#src/analysis/index'
-import { getDisplacement, optimizeLayout } from '#src/optimizer/index'
-import { getGroupGridState, getStateFromPositions } from '#src/optimizer/start'
-import { realizeState } from '#src/optimizer/state'
-import { getProbeSnapshot, resetProbe, setProbeEnabled } from '#src/probe/index'
-import { loadAvoid } from '#src/routing/index'
-import { parseDbml, type Schema } from '#src/schema/index'
-import { applySchemaEdit, SchemaEdit } from '#src/stability/index'
+import {
+  applySchemaEdit,
+  getDisplacement,
+  layoutSchema,
+  SchemaEdit,
+} from '#src/features/layout/index'
+import { inferClusters } from '#src/features/layout/model/analysis/index'
+import {
+  getGroupGridState,
+  getStateFromPositions,
+} from '#src/features/layout/model/optimizer/start'
+import { realizeState } from '#src/features/layout/model/optimizer/state'
+import { parseDbml, type Schema } from '#src/features/schema/index'
+import {
+  getProbeSnapshot,
+  resetProbe,
+  setProbeEnabled,
+} from '#src/shared/probe/index'
+
+import { loadTestDeps } from './deps'
 
 async function loadFixture(name: string): Promise<Schema> {
   return parseDbml({
@@ -22,9 +34,8 @@ describe('column state', () => {
   test('reading a realized state back from its positions reproduces the same positions', async () => {
     const schema = await loadFixture('sakila')
     const tablesById = new Map(schema.tables.map((table) => [table.id, table]))
-    const optimized = await optimizeLayout({
+    const optimized = await layoutSchema(await loadTestDeps(), {
       schema,
-      avoid: await loadAvoid(),
       seed: 3,
       iterationScale: quick,
     })
@@ -47,9 +58,8 @@ describe('column state', () => {
       const tablesById = new Map(
         schema.tables.map((table) => [table.id, table]),
       )
-      const optimized = await optimizeLayout({
+      const optimized = await layoutSchema(await loadTestDeps(), {
         schema: parsed,
-        avoid: await loadAvoid(),
         seed: 3,
         iterationScale: quick,
         seedCount: 2,
@@ -75,16 +85,14 @@ describe('column state', () => {
 describe('determinism', () => {
   test('the same schema and seed give identical positions, routes and scores', async () => {
     const schema = await loadFixture('northwind')
-    const avoid = await loadAvoid()
-    const first = await optimizeLayout({
+    const deps = await loadTestDeps()
+    const first = await layoutSchema(deps, {
       schema,
-      avoid,
       seed: 7,
       iterationScale: quick,
     })
-    const second = await optimizeLayout({
+    const second = await layoutSchema(deps, {
       schema,
-      avoid,
       seed: 7,
       iterationScale: quick,
     })
@@ -96,15 +104,13 @@ describe('determinism', () => {
 
   test('a multi-seed run picks the same best seed and layout twice, in workers and inline', async () => {
     const schema = await loadFixture('chinook')
-    const avoid = await loadAvoid()
+    const deps = await loadTestDeps()
     const run = (parallel: boolean) =>
-      optimizeLayout({
+      layoutSchema(parallel ? deps : { ...deps, pool: undefined }, {
         schema,
-        avoid,
         seed: 2,
         iterationScale: quick,
         seedCount: 3,
-        parallel,
       })
     const [first, second, inline] = [
       await run(true),
@@ -127,15 +133,13 @@ describe('determinism', () => {
   }, 60_000)
   test('the tunings switched off stay deterministic, in workers and inline', async () => {
     const schema = await loadFixture('chinook')
-    const avoid = await loadAvoid()
+    const deps = await loadTestDeps()
     const run = (parallel: boolean) =>
-      optimizeLayout({
+      layoutSchema(parallel ? deps : { ...deps, pool: undefined }, {
         schema,
-        avoid,
         seed: 2,
         iterationScale: quick,
         seedCount: 2,
-        parallel,
         refinePasses: 1,
         tuning: { finalNudgeOnly: false, refinePrefilter: 0 },
       })
@@ -155,11 +159,10 @@ describe('determinism', () => {
   }, 60_000)
   test('profiling probes record phases without changing the result', async () => {
     const schema = await loadFixture('chinook')
-    const avoid = await loadAvoid()
+    const deps = await loadTestDeps()
     const run = () =>
-      optimizeLayout({
+      layoutSchema(deps, {
         schema,
-        avoid,
         seed: 3,
         iterationScale: quick,
         seedCount: 2,
@@ -190,17 +193,15 @@ describe('stability', () => {
     '%s keeps every pre-existing sakila table in place when the previous layout is given',
     async (edit) => {
       const schema = await loadFixture('sakila')
-      const avoid = await loadAvoid()
-      const base = await optimizeLayout({
+      const deps = await loadTestDeps()
+      const base = await layoutSchema(deps, {
         schema,
-        avoid,
         seed: 1,
         iterationScale: quick,
       })
       const edited = applySchemaEdit({ schema, edit })
-      const next = await optimizeLayout({
+      const next = await layoutSchema(deps, {
         schema: edited,
-        avoid,
         seed: 1,
         previous: base.positions,
         iterationScale: quick,
@@ -216,24 +217,21 @@ describe('stability', () => {
 
   test('adding a table moves at most two pre-existing tables, while a fresh re-layout with the same seed moves most of them', async () => {
     const schema = await loadFixture('sakila')
-    const avoid = await loadAvoid()
-    const base = await optimizeLayout({
+    const deps = await loadTestDeps()
+    const base = await layoutSchema(deps, {
       schema,
-      avoid,
       seed: 1,
       iterationScale: quick,
     })
     const edited = applySchemaEdit({ schema, edit: SchemaEdit.AddTable })
-    const anchored = await optimizeLayout({
+    const anchored = await layoutSchema(deps, {
       schema: edited,
-      avoid,
       seed: 1,
       previous: base.positions,
       iterationScale: quick,
     })
-    const fresh = await optimizeLayout({
+    const fresh = await layoutSchema(deps, {
       schema: edited,
-      avoid,
       seed: 1,
       iterationScale: quick,
     })

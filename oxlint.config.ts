@@ -9,7 +9,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ['src/optimizer/pool.ts', 'src/optimizer/worker.ts'],
+      files: ['src/adapters/worker-pool/pool.ts', 'src/worker/handle-requests.ts'],
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
     },
   ],
